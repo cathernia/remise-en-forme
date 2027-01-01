@@ -1,33 +1,57 @@
 // Décide quels rappels sont dus pour un profil, à un moment donné. Fonction pure, testée dans test.mjs.
-export const FENETRE = 120; // minutes : un rappel manqué (envoi en retard) est encore envoyé jusqu'à 2 h après son heure
+// Chaque rappel a une clé (key) pis une marque (mark) : une fois envoyé, on garde sent[key] = mark pour pas le renvoyer.
+export const FENETRE = 120;   // minutes : un rappel à heure fixe manqué est encore envoyé jusqu'à 2 h après son heure
+export const FENETRE_EAU = 30; // minutes : un rappel « boire » en retard de plus que ça est sauté (le prochain s'en vient)
 
-const DEF = { meals: false, mealT: { dej: '09:00', din: '13:00', sou: '19:00' }, water: false, waterT: ['10:00', '14:00', '17:00'], habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00' };
+const DEF = { meals: false, mealT: { dej: '09:00', din: '13:00', sou: '19:00' },
+  water: false, waterEvery: 60, waterFrom: '08:00', waterTo: '20:00',
+  waterLog: 'off', waterLogEnd: '21:00', waterLogT: ['12:00', '17:00', '21:00'],
+  habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00' };
 const mins = (t) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 
 // now = { date: 'AAAA-MM-JJ', min: minutes depuis minuit, dow: 0 (dimanche) à 6 }
 export function rappelsDus(profil, sent, now) {
-  const r = { ...DEF, ...(profil.rem || {}) };
-  r.mealT = { ...DEF.mealT, ...((profil.rem || {}).mealT || {}) };
+  const rem = profil.rem || {}, s = sent || {};
+  const r = { ...DEF, ...rem, mealT: { ...DEF.mealT, ...(rem.mealT || {}) } };
   const day = (profil.days || {})[now.date] || {};
   const meals = day.meals || {}, out = [];
   const add = (key, time, cond, title, body) => {
     const m = mins(time);
     if (m === null || !cond) return;
-    if (now.min >= m && now.min < m + FENETRE && (sent || {})[key] !== now.date) out.push({ key, title, body });
+    if (now.min >= m && now.min < m + FENETRE && s[key] !== now.date) out.push({ key, mark: now.date, title, body });
   };
+
   if (r.meals) {
     add('repas-dej', r.mealT.dej, !(meals.dej || []).length, 'Ton déjeuner', 'Rien d\'entré encore pour le déjeuner. Ça prend 10 secondes.');
     add('repas-din', r.mealT.din, !(meals.din || []).length, 'Ton dîner', 'Rien d\'entré encore pour le dîner. Ça prend 10 secondes.');
     add('repas-sou', r.mealT.sou, !(meals.sou || []).length, 'Ton souper', 'Rien d\'entré encore pour le souper. Ça prend 10 secondes.');
   }
-  if (r.water) {
-    const w = day.water || 0;
-    (r.waterT || []).slice(0, 3).forEach((t, i) => add('eau-' + i, t, w < 8, 'Un verre d\'eau?', `T'es rendu à ${w} sur 8 aujourd'hui.`));
+
+  const w = day.water || 0, but = profil.waterGoal || 8;
+  if (r.water && w < but) {
+    // Rappels « boire » à intervalle régulier : on envoie seulement le plus récent, jamais une rafale de rattrapage.
+    const from = mins(r.waterFrom), to = mins(r.waterTo), ev = Math.max(15, +r.waterEvery || 60);
+    if (from !== null && to !== null && to >= from && now.min >= from) {
+      const slot = from + Math.floor((Math.min(now.min, to) - from) / ev) * ev;
+      const mark = `${now.date} ${slot}`;
+      if (now.min - slot < Math.min(ev, FENETRE_EAU) && s.eau !== mark) out.push({ key: 'eau', mark, title: 'Un verre d\'eau?', body: `T'es rendu à ${w} sur ${but} aujourd'hui.` });
+    }
   }
+  if (w < but) {
+    const body = `T'as ${w} sur ${but} de noté aujourd'hui. Manque-t-il des verres?`;
+    if (r.waterLog === 'end') add('eau-note', r.waterLogEnd, true, 'As-tu noté ton eau?', body);
+    if (r.waterLog === 'times') (r.waterLogT || []).slice(0, 3).forEach((t, i) => add('eau-note-' + i, t, true, 'As-tu noté ton eau?', body));
+  }
+
+  const habits = profil.habits || [], faites = day.habits || {};
   if (r.habits) {
-    const reste = (profil.habits || []).filter((h) => !(day.habits || {})[h.id]).length;
+    const reste = habits.filter((h) => !faites[h.id]).length;
     add('hab', r.habitsT, reste > 0, 'Tes habitudes', reste === 1 ? 'Il t\'en reste une à cocher aujourd\'hui.' : `Il t'en reste ${reste} à cocher aujourd'hui.`);
   }
+  for (const h of habits) {
+    if (h.remOn) add('h-' + h.id, h.remAt || '18:00', !faites[h.id], h.name, h.replaces ? `C'est l'heure. À la place de : ${h.replaces}.` : 'C\'est l\'heure. Coche-la quand c\'est fait.');
+  }
+
   if (r.weigh) {
     const fait = (profil.weights || []).some((x) => x.d === now.date);
     add('pesee', r.weighT, +r.weighD === now.dow && !fait, 'Jour de pesée', 'Monte sur la balance pis entre ton poids.');

@@ -1,4 +1,4 @@
-// Envoie les rappels dus. Lancé aux 15 minutes par GitHub Actions (.github/workflows/rappels.yml).
+// Envoie les rappels dus. Lancé aux 5 minutes par Supabase (pg_cron → workflow_dispatch), avec le passage planifié de GitHub en secours.
 // Secrets requis dans GitHub : SUPABASE_SECRET_KEY et VAPID_PRIVATE_KEY.
 import fs from 'node:fs';
 import webpush from 'web-push';
@@ -28,12 +28,12 @@ for (const s of subs) {
   const profil = (profils.find((p) => p.user_id === s.user_id && p.cle === s.cle) || {}).data;
   if (!profil) continue;
   const now = maintenant(s.tz || 'America/Toronto');
-  const sent = Object.fromEntries(Object.entries(s.sent || {}).filter(([, d]) => d === now.date)); // on oublie les jours passés
+  const sent = Object.fromEntries(Object.entries(s.sent || {}).filter(([, d]) => String(d).startsWith(now.date))); // on oublie les jours passés
   let change = Object.keys(sent).length !== Object.keys(s.sent || {}).length, mort = false;
   for (const r of rappelsDus(profil, sent, now)) {
     try {
       await webpush.sendNotification(s.sub, JSON.stringify({ title: r.title, body: r.body, tag: r.key }), { TTL: 3600 });
-      sent[r.key] = now.date; change = true; envoyes++;
+      sent[r.key] = r.mark; change = true; envoyes++;
     } catch (err) {
       if (err.statusCode === 404 || err.statusCode === 410) { mort = true; break; } // abonnement expiré ou app désinstallée
       console.error('Envoi raté :', err.statusCode || err.message);

@@ -1,4 +1,6 @@
 name: Rappels
+# Déclenché aux 5 minutes par Supabase (pg_cron -> workflow_dispatch).
+# Le passage planifié de GitHub reste là comme filet de secours.
 on:
   schedule:
     - cron: '*/15 * * * *'

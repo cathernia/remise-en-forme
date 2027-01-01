@@ -1,5 +1,5 @@
 /* Garde l'app utilisable hors ligne. Réseau d'abord (en revalidant, pour pas rester pris sur une vieille version), copie locale en secours. */
-const CACHE = 'ref-v8';
+const CACHE = 'ref-v9';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -24,12 +24,19 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Remise en forme', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'rappel' }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Remise en forme', { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'rappel',
+    actions: String(d.tag || '').startsWith('eau') ? [{ action: 'verre', title: '+ 1 verre' }] : [] }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    for (const c of cs) if ('focus' in c) return c.focus();
-    return self.clients.openWindow('./');
+  const eau = e.action === 'verre';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
+    for (const c of cs) {
+      if (!('focus' in c)) continue;
+      const w = await c.focus().catch(() => c);
+      if (eau) (w || c).postMessage({ act: 'water' });
+      return;
+    }
+    return self.clients.openWindow(eau ? './?eau=1' : './');
   }));
 });

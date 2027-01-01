@@ -3,7 +3,10 @@
 
 const KEY = 'ref-v1';
 const MEALS = [['dej', 'Déjeuner'], ['din', 'Dîner'], ['sou', 'Souper'], ['col', 'Collations']];
-const WATER_GOAL = 8;
+const REM_DEF = { meals: false, mealT: { dej: '09:00', din: '13:00', sou: '19:00' },
+  water: false, waterEvery: 60, waterFrom: '08:00', waterTo: '20:00',
+  waterLog: 'off', waterLogEnd: '21:00', waterLogT: ['12:00', '17:00', '21:00'],
+  habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00' };
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,13 +40,14 @@ const ICON = {
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>',
   sync: '<path d="M20 6v5h-5M4 18v-5h5"/><path d="M6.5 9A7 7 0 0 1 19 11M17.5 15A7 7 0 0 1 5 13"/>',
-  save: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
+  save: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  drop: '<path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/>'
 };
 const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'habits', 'favs', 'weights', 'calc', 'rem'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'weights', 'calc', 'rem'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, watch: {} });
 
 function load() {
@@ -84,6 +88,11 @@ function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } cat
 function save() { stamp(); saveLocal(); if (typeof syncSoon === 'function') syncSoon(); }
 
 const P = () => S.profiles[S.who];
+const waterGoal = (p) => p.waterGoal || 8;
+function remOf(p) {
+  const r = p.rem || {}, t = Array.isArray(r.waterLogT) ? r.waterLogT : [];
+  return { ...REM_DEF, ...r, mealT: { ...REM_DEF.mealT, ...(r.mealT || {}) }, waterLogT: REM_DEF.waterLogT.map((d, i) => t[i] || d) };
+}
 const getDay = (p, d) => p.days[d] || blankDay();
 const ensureDay = (p, d) => (p.days[d] = p.days[d] || blankDay());
 const eaten = (day) => MEALS.reduce((t, [k]) => t + day.meals[k].reduce((a, it) => a + it.cal, 0), 0);
@@ -142,8 +151,8 @@ function viewHome() {
   </section>
   <div class="two">
     <section class="card water"><div class="lab">Eau</div>
-      <div class="big">${day.water} / ${WATER_GOAL} <small>verres</small></div>
-      <div class="drops">${Array.from({ length: WATER_GOAL }, (_, i) => `<i class="${i < day.water ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="big">${day.water} / ${waterGoal(p)} <small>verres</small></div>
+      <div class="drops">${Array.from({ length: Math.min(12, waterGoal(p)) }, (_, i) => `<i class="${i < day.water ? 'on' : ''}"></i>`).join('')}</div>
       <div class="row" style="gap:6px"><button class="btn dark" data-act="water" data-arg="1">+ 1 verre</button>
       <button class="icon ghost" style="color:#10162F" data-act="water" data-arg="-1" aria-label="Enlever un verre" ${day.water ? '' : 'disabled'}>${svg('x', 18)}</button></div></section>
     <section class="card"><div class="lab">Poids</div>
@@ -250,19 +259,22 @@ function viewWeight() {
 
 /* ---------- Réglages ---------- */
 function viewSet() {
-  const p = P();
+  const p = P(), r = remOf(p), other = S.who === 'jo' ? 'lori' : 'jo';
   const back = (label) => `<button class="btn soft" style="width:auto;display:flex;align-items:center;gap:4px;padding:0 14px 0 8px" data-act="${ui.sec ? 'sec' : 'back'}" data-arg="">${svg('left', 18)}${label}</button>`;
+  const pu = typeof PU === 'undefined' ? null : PU, sy = typeof SY === 'undefined' ? null : SY;
+  const notifOn = !!(pu && pu.sub && pu.cle === S.who);
   if (!ui.sec) {
-    const r = typeof remOf === 'function' ? remOf(p) : {};
-    const nRem = ['meals', 'water', 'habits', 'weigh'].filter((k) => r[k]).length;
-    const sy = typeof SY === 'undefined' ? null : SY;
+    const every = { 30: 'aux 30 min', 45: 'aux 45 min', 60: 'à chaque heure', 90: 'aux 90 min', 120: 'aux 2 heures' }[r.waterEvery] || '';
+    const nHab = p.habits.filter((h) => h.remOn).length + (r.habits ? 1 : 0);
     const rows = [
       ['profil', 'user', '#2B3FE0', '#fff', 'Profil', p.name],
-      ['obj', 'target', '#FF6A1F', '#10162F', 'Objectifs et calories', nf(p.goalCal) + ' cal par jour' + (p.targetW ? ' · poids visé ' + wf(p.targetW) + ' lb' : '')],
-      ['rappels', 'bell', '#C6F24E', '#10162F', 'Rappels', nRem ? nRem + (nRem > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
-      ['favs', 'star', '#19C2D6', '#10162F', 'Aliments favoris', p.favs.length ? p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori') : 'Aucun favori encore'],
-      ['sync', 'sync', '#10162F', '#fff', 'Synchronisation', !sy || !sy.ready ? 'Pas configurée' : sy.user ? 'Connecté' : 'Pas connecté sur ce cell'],
-      ['save', 'save', '#FFE3D3', '#8A2E00', 'Sauvegarde', 'Exporter ou importer une copie']
+      ['obj', 'target', '#FF6A1F', '#10162F', 'Objectifs et pesée', nf(p.goalCal) + ' cal par jour' + (p.targetW ? ' · visé ' + wf(p.targetW) + ' lb' : '')],
+      ['eau', 'drop', '#19C2D6', '#10162F', 'Eau', waterGoal(p) + ' verres par jour' + (r.water ? ' · rappel ' + every : '')],
+      ['alim', 'food', '#C6F24E', '#10162F', 'Alimentation', (r.meals ? 'Rappels de repas actifs' : 'Rappels de repas éteints') + ' · ' + p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori')],
+      ['hab', 'check', '#FFE3D3', '#8A2E00', 'Habitudes', nHab ? nHab + (nHab > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
+      ['notif', 'bell', '#10162F', '#fff', 'Notifications sur ce cell', !pu || !pu.ok ? 'Pas disponibles ici' : notifOn ? 'Activées pour ' + p.name : pu.sub ? 'Activées pour ' + S.profiles[pu.cle].name : 'Pas activées'],
+      ['sync', 'sync', '#2B3FE0', '#fff', 'Synchronisation', !sy || !sy.ready ? 'Pas configurée' : sy.user ? 'Connecté' : 'Pas connecté sur ce cell'],
+      ['save', 'save', '#E4E8F2', '#10162F', 'Sauvegarde', 'Exporter ou importer une copie']
     ];
     return `<div class="head"><div class="ttl"><small>Profil de ${esc(p.name)}</small><h1>Réglages</h1></div>${back('Retour')}</div>
     <section class="card menu">${rows.map(([k, ic, bg, fg, title, sub]) => `<button data-act="sec" data-arg="${k}">
@@ -270,21 +282,54 @@ function viewSet() {
       <span class="txt"><b>${title}</b><span class="mute">${esc(sub)}</span></span>${svg('right', 18)}</button>`).join('')}</section>`;
   }
   const page = (title, body) => `<div class="head"><div class="ttl"><small>Réglages · ${esc(p.name)}</small><h1>${title}</h1></div>${back('Réglages')}</div>${body}`;
+  const time = (key, val, label, attr = 'rem') => `<label>${label}<input type="time" data-${attr}="${key}" value="${esc(val)}"></label>`;
+  const sw = (key, on, label, attr = 'rem') => `<label class="check switch"><span>${label}</span><input type="checkbox" data-${attr}="${key}" ${on ? 'checked' : ''}></label>`;
+  const sel = (key, val, label, opts) => `<label>${label}<select data-rem="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const hint = notifOn ? '' : `<button class="card hintcard" data-act="sec" data-arg="notif"><span>Les notifications de ${esc(p.name)} sont pas activées sur ce cell : les rappels arriveront pas ici.</span><b>Activer</b></button>`;
+
   if (ui.sec === 'profil') return page('Profil', `<section class="card"><label>Nom affiché<input type="text" id="s-name" value="${esc(p.name)}" maxlength="14"></label>
     <p class="note">C'est le nom qui apparaît sur le bouton en haut de l'app pis dans « Salut ».</p>
     <button class="btn" data-act="saveSet">Enregistrer</button></section>
-    <section class="card"><h2>L'autre profil</h2><p class="mute">Pour régler le profil de ${esc(S.profiles[S.who === 'jo' ? 'lori' : 'jo'].name)}, change de profil ici.</p>
-    <button class="btn soft" data-act="who" data-arg="${S.who === 'jo' ? 'lori' : 'jo'}">Passer à ${esc(S.profiles[S.who === 'jo' ? 'lori' : 'jo'].name)}</button></section>`);
+    <section class="card"><h2>L'autre profil</h2><p class="mute">Pour régler le profil de ${esc(S.profiles[other].name)}, change de profil ici.</p>
+    <button class="btn soft" data-act="who" data-arg="${other}">Passer à ${esc(S.profiles[other].name)}</button></section>`);
+
   if (ui.sec === 'obj') return page('Objectifs', `<section class="card"><label>Objectif de calories par jour<input type="text" inputmode="numeric" id="s-cal" value="${p.goalCal}"></label>
     <label>Poids visé (lb)<input type="text" inputmode="decimal" id="s-tw" value="${p.targetW ? wf(p.targetW) : ''}" placeholder="ex. 195"></label>
     <button class="btn" data-act="saveSet">Enregistrer</button></section>
     <section class="card"><h2>Calcul calorique</h2><p class="mute">Estime tes calories par jour selon ton âge, ta taille, ton poids pis ton niveau d'activité.</p>
-    <button class="btn soft" data-act="calc">Calculer mon objectif</button></section>`);
-  if (ui.sec === 'rappels') return page('Rappels', typeof pushCard === 'function' ? pushCard() : `<div class="card empty">Les rappels sont pas disponibles.</div>`);
-  if (ui.sec === 'favs') return page('Favoris', `<section class="card"><p class="mute">Tes aliments de tous les jours, pour les ajouter à un repas en un clic.</p>
+    <button class="btn soft" data-act="calc">Calculer mon objectif</button></section>
+    <section class="card"><h2>Pesée de la semaine</h2>${sw('weigh', r.weigh, 'Me rappeler de me peser')}
+    ${r.weigh ? `<div class="acts">${sel('weighD', r.weighD, 'Jour', ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'].map((d, i) => [i, d]))}${time('weighT', r.weighT, 'Heure')}</div>
+    <p class="note">Pas de rappel si t'as déjà entré ta pesée ce jour-là.</p>` : ''}</section>${r.weigh ? hint : ''}`);
+
+  if (ui.sec === 'eau') return page('Eau', `<section class="card"><h2>Objectif</h2>
+    <label>Verres par jour<select data-p="waterGoal">${[4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `<option value="${n}" ${n === waterGoal(p) ? 'selected' : ''}>${n} verres</option>`).join('')}</select></label></section>
+    <section class="card"><h2>Rappel pour boire</h2>${sw('water', r.water, 'Me rappeler de boire')}
+    ${r.water ? `${sel('waterEvery', r.waterEvery, 'Fréquence', [[30, 'Aux 30 minutes'], [45, 'Aux 45 minutes'], [60, 'À chaque heure'], [90, 'Aux 90 minutes'], [120, 'Aux 2 heures']])}
+    <div class="acts">${time('waterFrom', r.waterFrom, 'À partir de')}${time('waterTo', r.waterTo, 'Jusqu\'à')}</div>
+    <p class="note">Ça arrête tout seul pour la journée quand t'as atteint ton objectif. La notification a un bouton « + 1 verre » pour le noter d'un coup.</p>` : ''}</section>
+    <section class="card"><h2>Rappel pour noter</h2>
+    ${sel('waterLog', r.waterLog, 'Me rappeler de noter mes verres', [['off', 'Jamais'], ['end', 'Une fois, en fin de journée'], ['times', 'À des heures fixes']])}
+    ${r.waterLog === 'end' ? time('waterLogEnd', r.waterLogEnd, 'Heure') : ''}
+    ${r.waterLog === 'times' ? `<div class="three">${r.waterLogT.map((t, i) => time('waterLogT.' + i, t, 'Heure ' + (i + 1))).join('')}</div>` : ''}
+    ${r.waterLog !== 'off' ? `<p class="note">Pas de rappel si ton objectif est déjà atteint.</p>` : ''}</section>${r.water || r.waterLog !== 'off' ? hint : ''}`);
+
+  if (ui.sec === 'alim') return page('Alimentation', `<section class="card"><h2>Rappels de repas</h2>${sw('meals', r.meals, 'Me rappeler d\'entrer mes repas')}
+    ${r.meals ? `<div class="three">${time('mealT.dej', r.mealT.dej, 'Déjeuner')}${time('mealT.din', r.mealT.din, 'Dîner')}${time('mealT.sou', r.mealT.sou, 'Souper')}</div>
+    <p class="note">Chaque rappel part seulement s'il y a rien d'entré pour ce repas-là.</p>` : ''}</section>${r.meals ? hint : ''}
+    <section class="card"><h2>Aliments favoris</h2><p class="mute">Tes aliments de tous les jours, pour les ajouter à un repas en un clic.</p>
     ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)} cal</b>
       <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<div class="empty">Aucun favori encore.</div>`}
     <button class="btn" data-act="addFav">+ Ajouter un favori</button></section>`);
+
+  if (ui.sec === 'hab') return page('Habitudes', `<section class="card"><h2>Rappel du soir</h2>${sw('habits', r.habits, 'Me rappeler s\'il en reste à cocher')}
+    ${r.habits ? time('habitsT', r.habitsT, 'Heure') : ''}</section>
+    <section class="card"><h2>Rappel par habitude</h2><p class="mute">Une notification à l'heure où tu veux la faire. Pas de rappel si elle est déjà cochée.</p>
+    ${p.habits.length ? p.habits.map((h) => `<div class="habrem">${sw(h.id + '.remOn', h.remOn, esc(h.name), 'hab')}${h.remOn ? time(h.id + '.remAt', h.remAt || '18:00', 'Heure', 'hab') : ''}</div>`).join('') : `<div class="empty">Aucune habitude encore.</div>`}
+    <button class="btn soft" data-act="addHab">+ Nouvelle habitude</button></section>${r.habits || p.habits.some((h) => h.remOn) ? hint : ''}`);
+
+  if (ui.sec === 'notif') return page('Notifications', (typeof pushCard === 'function' ? pushCard() : `<div class="card empty">Les notifications sont pas disponibles.</div>`) +
+    `<section class="card"><h2>Où régler les rappels</h2><p class="mute">Chaque rappel se règle dans sa section : Eau, Alimentation, Habitudes, pis Objectifs pour la pesée. Ici, tu décides seulement si ce cell-ci les reçoit.</p></section>`);
   if (ui.sec === 'sync') return page('Synchro', typeof syncCard === 'function' ? syncCard() : `<div class="card empty">La synchro est pas disponible.</div>`);
   return page('Sauvegarde', `<section class="card"><p class="mute">Une copie de secours de toutes les données des deux profils, dans un fichier. Utile avant de changer de cell.</p>
     <div class="acts"><button class="btn soft" data-act="export">Exporter</button><button class="btn soft" data-act="import">Importer</button></div>
@@ -442,6 +487,37 @@ document.addEventListener('click', (e) => {
   if (!b || b.disabled || !ACT[b.dataset.act]) return;
   if (ACT[b.dataset.act](b.dataset) !== false) { save(); render(); }
 });
+
+/* Réglages qui s'enregistrent dès qu'on les change (interrupteurs, heures, listes). */
+document.addEventListener('change', (e) => {
+  const el = e.target, d = el.dataset || {}, p = P();
+  const v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.type === 'time' && !/^\d\d:\d\d$/.test(v)) return;
+  if (d.rem) {
+    const r = remOf(p), [k, sub] = d.rem.split('.');
+    const val = (k === 'weighD' || k === 'waterEvery') ? +v : v;
+    if (sub === undefined) r[k] = val; else if (Array.isArray(r[k])) r[k][+sub] = val; else r[k][sub] = val;
+    p.rem = r;
+  } else if (d.hab) {
+    const [id, k] = d.hab.split('.'), h = p.habits.find((x) => x.id === id);
+    if (!h) return;
+    h[k] = v; if (k === 'remOn' && v && !h.remAt) h.remAt = '18:00';
+  } else if (d.p === 'waterGoal') {
+    p.waterGoal = Math.max(1, Math.min(20, +v || 8));
+  } else return;
+  save();
+  if (el.type === 'checkbox' || el.tagName === 'SELECT') render();
+});
+
+/* Bouton « + 1 verre » d'une notification : ajoute le verre au profil de ce cell. */
+function quickWater() {
+  const k = (typeof PU !== 'undefined' && PU.cle) || S.who, d = ensureDay(S.profiles[k], today());
+  d.water = Math.min(20, d.water + 1);
+  S.who = k; ui.tab = 'home'; ui.set = false; ui.sec = null; ui.date = today();
+  save(); render();
+}
+if (new URLSearchParams(location.search).get('eau')) { history.replaceState(null, '', location.pathname); window.addEventListener('load', quickWater); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.act === 'water') quickWater(); });
 
 /* ---------- Rendu ---------- */
 const VIEWS = { home: viewHome, food: viewFood, habits: viewHabits, weight: viewWeight };
