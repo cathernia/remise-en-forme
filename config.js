@@ -1,3 +1,3 @@
-/* Synchro entre les appareils (Supabase). Tant que c'est vide, l'app garde les données sur l'appareil seulement.
+/* Synchro entre les appareils (Supabase).
    La clé « publishable » est faite pour être publique : ne jamais mettre ici une clé « secret ». */
-window.REF_CONFIG = { url: '', key: '' };
+window.REF_CONFIG = { url: 'https://ofxlalitkdbkwoyspzbk.supabase.co', key: 'sb_publishable_shk0WlA6XebTPGESEkJQ5A_YWUdOY-c' };
