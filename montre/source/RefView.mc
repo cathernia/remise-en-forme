@@ -53,14 +53,25 @@ class RefView extends WatchUi.View {
             }
         }
 
+        // Les lignes s'empilent selon la hauteur réelle des polices, pour pas se chevaucher d'une montre à l'autre.
+        var hPetit = Graphics.getFontHeight(Graphics.FONT_XTINY);
+        var hGros = Graphics.getFontHeight(Graphics.FONT_NUMBER_MEDIUM);
+        var hMoyen = Graphics.getFontHeight(Graphics.FONT_TINY);
+        var total = hPetit + hGros + hPetit + hMoyen + hPetit;
+        var y = (h - total) / 2;
+
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 18 / 100, Graphics.FONT_XTINY, "Remise en forme", c);
+        dc.drawText(cx, y, Graphics.FONT_XTINY, "Remise en forme", c);
+        y += hPetit;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 30 / 100, Graphics.FONT_NUMBER_MEDIUM, pas.toString(), c);
-        dc.drawText(cx, h * 52 / 100, Graphics.FONT_XTINY, "pas aujourd'hui", c);
+        dc.drawText(cx, y, Graphics.FONT_NUMBER_MEDIUM, pas.toString(), c);
+        y += hGros;
+        dc.drawText(cx, y, Graphics.FONT_XTINY, "pas aujourd'hui", c);
+        y += hPetit;
         dc.setColor(couleur, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 64 / 100, Graphics.FONT_TINY, ligne1, c);
+        dc.drawText(cx, y, Graphics.FONT_TINY, ligne1, c);
+        y += hMoyen;
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 75 / 100, Graphics.FONT_XTINY, ligne2, c);
+        dc.drawText(cx, y, Graphics.FONT_XTINY, ligne2, c);
     }
 }
