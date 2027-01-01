@@ -282,7 +282,15 @@ function viewSet() {
       <span class="txt"><b>${title}</b><span class="mute">${esc(sub)}</span></span>${svg('right', 18)}</button>`).join('')}</section>`;
   }
   const page = (title, body) => `<div class="head"><div class="ttl"><small>Réglages · ${esc(p.name)}</small><h1>${title}</h1></div>${back('Réglages')}</div>${body}`;
-  const time = (key, val, label, attr = 'rem') => `<label>${label}<input type="time" data-${attr}="${key}" value="${esc(val)}"></label>`;
+  // Sélecteur d'heure maison (24 h, aux 5 minutes) : le sélecteur natif d'Android s'affichait mal.
+  const time = (key, val, label, attr = 'rem') => {
+    const [h, m] = /^\d\d:\d\d$/.test(val || '') ? val.split(':') : ['12', '00'];
+    const ms = [...new Set(['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', m])].sort();
+    const opt = (v, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${v}</option>`;
+    return `<div class="field"><span>${label}</span><span class="tsel" data-${attr}="${key}">
+      <select data-part="h" aria-label="${label} : heure">${Array.from({ length: 24 }, (_, i) => opt(String(i).padStart(2, '0'), h)).join('')}</select><b>h</b>
+      <select data-part="m" aria-label="${label} : minutes">${ms.map((v) => opt(v, m)).join('')}</select></span></div>`;
+  };
   const sw = (key, on, label, attr = 'rem') => `<label class="check switch"><span>${label}</span><input type="checkbox" data-${attr}="${key}" ${on ? 'checked' : ''}></label>`;
   const sel = (key, val, label, opts) => `<label>${label}<select data-rem="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const hint = notifOn ? '' : `<button class="card hintcard" data-act="sec" data-arg="notif"><span>Les notifications de ${esc(p.name)} sont pas activées sur ce cell : les rappels arriveront pas ici.</span><b>Activer</b></button>`;
@@ -490,9 +498,9 @@ document.addEventListener('click', (e) => {
 
 /* Réglages qui s'enregistrent dès qu'on les change (interrupteurs, heures, listes). */
 document.addEventListener('change', (e) => {
-  const el = e.target, d = el.dataset || {}, p = P();
-  const v = el.type === 'checkbox' ? el.checked : el.value;
-  if (el.type === 'time' && !/^\d\d:\d\d$/.test(v)) return;
+  const el = e.target, box = el.dataset && el.dataset.part ? el.closest('.tsel') : null, p = P();
+  const d = (box || el).dataset || {};
+  const v = box ? box.querySelector('[data-part=h]').value + ':' + box.querySelector('[data-part=m]').value : el.type === 'checkbox' ? el.checked : el.value;
   if (d.rem) {
     const r = remOf(p), [k, sub] = d.rem.split('.');
     const val = (k === 'weighD' || k === 'waterEvery') ? +v : v;
