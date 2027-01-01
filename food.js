@@ -240,6 +240,27 @@ async function lookupBarcode(code) {
   return serv !== null && p.serving_size ? { name, portion: '1 portion (' + p.serving_size + ')', cal: Math.round(serv) } : { name, portion: '100 g ou 100 ml', cal: Math.round(cent ?? serv) };
 }
 
+/* ---------- Estimation par IA : photo ou description, envoyée à la fonction « estimer » de Supabase ---------- */
+const iaOk = () => typeof CFG !== 'undefined' && !!CFG.ia && typeof SY !== 'undefined' && SY.on && !!SY.user;
+// Réduit la photo (1024 px au plus) avant l'envoi : plus rapide, pis ça ménage le forfait de données.
+async function shrinkPhoto(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { image: c.toDataURL('image/jpeg', 0.8).split(',')[1], mime: 'image/jpeg' };
+}
+async function askIA(body) {
+  const { data, error } = await SY.client.functions.invoke('estimer', { body });
+  if (error) {
+    let msg = '';
+    try { msg = (await error.context.json()).erreur || ''; } catch (e) { /* pas de détail lisible */ }
+    if (!msg && error.context && error.context.status === 404) msg = 'La fonction d\'estimation est pas encore installée dans Supabase.';
+    throw new Error(msg || (navigator.onLine === false ? 'Pas de connexion. Réessaie quand le réseau sera revenu.' : 'L\'estimation a pas marché. Réessaie, ou entre le repas à la main.'));
+  }
+  if (!data || !Array.isArray(data.items)) throw new Error('Réponse illisible. Réessaie, ou entre le repas à la main.');
+  return data;
+}
+
 /* ---------- Fenêtre d'ajout ---------- */
 function foodDialog(meal) {
   const p = P(), label = MEALS.find((m) => m[0] === meal)[1], dlg = $('#dlg');
@@ -261,6 +282,8 @@ function foodDialog(meal) {
       ${st.err ? `<p class="note" style="color:#8A0F0F">${esc(st.err)}</p>` : ''}
       <label class="check"><input type="checkbox" name="fav" ${st.fav ? 'checked' : ''}>Garder dans mes favoris</label>
       <button type="button" class="btn soft" id="f-scan">Scanner un code-barres</button>
+      ${iaOk() ? `<div class="acts"><button type="button" class="btn soft" id="f-photo">Photo du repas</button><button type="button" class="btn soft" id="f-desc">Décrire en mots</button></div>
+      <input type="file" id="f-file" accept="image/*" capture="environment" hidden>` : ''}
       <div class="acts"><button type="button" class="btn soft" data-close>Annuler</button><button class="btn">Ajouter</button></div></form>`;
     const f = dlg.querySelector('form'), sug = dlg.querySelector('#f-sug');
     const sync = () => { st.name = f.name.value; st.qty = f.qty.value; st.cal = f.cal.value; st.fav = f.fav.checked; const x = total(); dlg.querySelector('#f-tot').textContent = x === null ? '' : 'Total : ' + nf(x) + ' cal'; };
@@ -275,6 +298,12 @@ function foodDialog(meal) {
     dlg.querySelectorAll('[data-fav]').forEach((b) => { b.onclick = () => { ensureDay(p, ui.date).meals[meal].push({ ...p.favs[+b.dataset.fav] }); close(); save(); render(); }; });
     dlg.querySelector('[data-close]').onclick = close;
     dlg.querySelector('#f-scan').onclick = () => { sync(); scan(); };
+    if (iaOk()) {
+      const file = dlg.querySelector('#f-file');
+      dlg.querySelector('#f-photo').onclick = () => { sync(); file.click(); };
+      file.onchange = () => { if (file.files[0]) estimate({ file: file.files[0] }); };
+      dlg.querySelector('#f-desc').onclick = () => { sync(); describe(); };
+    }
     f.onsubmit = (e) => {
       e.preventDefault(); sync();
       const t2 = total(), q = num(st.qty), name = st.name.trim();
@@ -314,6 +343,55 @@ function foodDialog(meal) {
         try { const codes = await det.detect(vid); if (codes.length) go(codes[0].rawValue); } catch (e) { /* image pas prête : on réessaie au prochain tour */ }
       }, 350);
     } catch (e) { msg.textContent = 'Pas d\'accès à la caméra. Autorise-la pour cette app, ou tape le code.'; }
+  }
+
+  /* ----- Estimation par IA (photo ou description) ----- */
+  function describe(err) {
+    dlg.innerHTML = `<form method="dialog"><h2>Décrire mon repas</h2>
+      <label>Ce que t'as mangé, avec les quantités<textarea name="txt" rows="4" placeholder="ex. 2 œufs brouillés, 2 rôties au beurre, un café 2 laits">${esc(st.desc || '')}</textarea></label>
+      ${err ? `<p class="note" style="color:#8A0F0F">${esc(err)}</p>` : ''}
+      <p class="note">Plus t'es précis sur les quantités, meilleure est l'estimation.</p>
+      <div class="acts"><button type="button" class="btn soft" data-back>Retour</button><button class="btn">Estimer</button></div></form>`;
+    const f = dlg.querySelector('form');
+    dlg.querySelector('[data-back]').onclick = () => form();
+    f.onsubmit = (e) => { e.preventDefault(); st.desc = f.txt.value.trim(); if (st.desc) estimate({ text: st.desc }); };
+    f.txt.focus();
+  }
+  async function estimate(src) {
+    dlg.innerHTML = `<form method="dialog"><h2>Estimation en cours…</h2><p class="mute">${src.file ? 'J\'analyse ta photo.' : 'J\'analyse ta description.'} Ça prend quelques secondes.</p>
+      <div class="bar"><i class="wait"></i></div><button type="button" class="btn soft" data-back>Annuler</button></form>`;
+    let cancelled = false;
+    dlg.querySelector('[data-back]').onclick = () => { cancelled = true; form(); };
+    try {
+      const body = src.file ? { ...(await shrinkPhoto(src.file)), text: '' } : { text: src.text };
+      const r = await askIA(body);
+      if (cancelled || !dlg.open) return;
+      if (!r.items.length) { const m = r.note || 'Rien de reconnu.'; if (src.file) { st.err = m + ' Essaie une autre photo, ou décris ton repas en mots.'; form(); } else describe(m); return; }
+      results(r);
+    } catch (e) {
+      if (cancelled || !dlg.open) return;
+      if (src.file) { st.err = e.message; form(); } else describe(e.message);
+    }
+  }
+  function results(r) {
+    const sum = () => [...dlg.querySelectorAll('.est')].filter((row) => row.querySelector('[type=checkbox]').checked).reduce((a, row) => a + (num(row.querySelector('[data-cal]').value) || 0), 0);
+    dlg.innerHTML = `<form method="dialog"><h2>Voici mon estimation</h2><p class="mute">Décoche ce qui est pas bon pis corrige les calories au besoin.</p>
+      ${r.items.map((x, i) => `<div class="est"><label class="check"><input type="checkbox" checked data-i="${i}"><span>${esc(x.name)}${x.portion ? `<small>${esc(x.portion)}</small>` : ''}</span></label>
+        <input type="text" inputmode="numeric" data-cal value="${x.cal}" aria-label="Calories pour ${esc(x.name)}"></div>`).join('')}
+      <p class="tot" id="f-tot"></p>
+      ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}
+      <p class="note">Estimation faite par une IA de Google : à prendre comme un ordre de grandeur.</p>
+      <div class="acts"><button type="button" class="btn soft" data-back>Retour</button><button class="btn">Ajouter au repas</button></div></form>`;
+    const f = dlg.querySelector('form'), show = () => { dlg.querySelector('#f-tot').textContent = 'Total : ' + nf(sum()) + ' cal'; };
+    f.oninput = f.onchange = show; show();
+    dlg.querySelector('[data-back]').onclick = () => form();
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const picked = [...dlg.querySelectorAll('.est')].map((row, i) => ({ on: row.querySelector('[type=checkbox]').checked, cal: num(row.querySelector('[data-cal]').value), x: r.items[i] })).filter((y) => y.on && y.cal !== null && y.cal >= 0);
+      if (!picked.length) return;
+      ensureDay(p, ui.date).meals[meal].push(...picked.map((y) => ({ name: y.x.name + (y.x.portion ? ' (' + y.x.portion + ')' : ''), cal: Math.round(y.cal) })));
+      close(); save(); render();
+    };
   }
 
   dlg.addEventListener('close', stopScan, { once: true });
