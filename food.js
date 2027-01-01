@@ -250,7 +250,7 @@ async function shrinkPhoto(file) {
   return { image: c.toDataURL('image/jpeg', 0.8).split(',')[1], mime: 'image/jpeg' };
 }
 async function askIA(body) {
-  const { data, error } = await SY.client.functions.invoke('estimer', { body });
+  const { data, error } = await SY.client.functions.invoke(CFG.fn || 'estimer', { body });
   if (error) {
     let msg = '';
     try { msg = (await error.context.json()).erreur || ''; } catch (e) { /* pas de détail lisible */ }
