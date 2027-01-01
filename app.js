@@ -94,7 +94,7 @@ const waterGoal = (p) => p.waterGoal || 8;
 // L'eau se compte en verres de 250 ml. Une gourde (p.gourde, en ml) ajoute son équivalent en verres d'un coup.
 const VERRE = 250;
 const vf = (n) => (Math.round(n * 10) / 10).toLocaleString('fr-CA', { maximumFractionDigits: 1 });
-const litres = (verres) => ((verres * VERRE) / 1000).toLocaleString('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' L';
+const litres = (verres) => ((verres * VERRE) / 1000).toLocaleString('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' L';
 // Calories actives de la montre ajoutées au budget du jour, sauf si la personne a éteint l'option.
 const burnOf = (p, day) => (p.noBurn ? 0 : (day.watch.cal || 0));
 function remOf(p) {
