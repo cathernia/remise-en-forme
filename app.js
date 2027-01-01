@@ -49,7 +49,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts', 'noBurn'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts', 'noBurn', 'macros'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
@@ -102,6 +102,37 @@ const ensureDay = (p, d) => (p.days[d] = p.days[d] || blankDay());
 const eaten = (day) => MEALS.reduce((t, [k]) => t + day.meals[k].reduce((a, it) => a + it.cal, 0), 0);
 const sortedW = (p) => [...p.weights].sort((a, b) => a.d.localeCompare(b.d));
 function lost(p) { const w = sortedW(p); return w.length > 1 ? w[0].w - w[w.length - 1].w : null; }
+/* ---------- Protéines, glucides, lipides ----------
+   Chaque aliment peut porter pr / gl / li en grammes. Les cibles se calculent toutes seules, sauf si la personne
+   a entré les siennes (p.macros). Repères utilisés : environ 1,4 g de protéines par kg de poids, 30 % des calories
+   en lipides, le reste en glucides (dans les fourchettes de Santé Canada : 10-35 %, 20-35 %, 45-65 %). */
+const MAC = [['pr', 'Protéines', '#2B3FE0'], ['gl', 'Glucides', '#FF6A1F'], ['li', 'Lipides', '#19C2D6']];
+const round5 = (x) => Math.round(x / 5) * 5;
+function macroCalc(p) {
+  const w = sortedW(p), lb = w.length ? w[w.length - 1].w : (p.bilan && p.bilan.lb) || null, cal = p.goalCal || 2000;
+  const pr = lb ? Math.max(60, Math.min(round5(lb * 0.45359 * 1.4), round5((cal * 0.30) / 4))) : round5((cal * 0.20) / 4);
+  const li = round5((cal * 0.30) / 9);
+  return { pr, li, gl: Math.max(0, round5((cal - pr * 4 - li * 9) / 4)) };
+}
+const macroGoals = (p) => (p.macros && p.macros.pr > 0 ? p.macros : macroCalc(p));
+// Total du jour, plus le nombre d'aliments dont on connaît pas les macros.
+function macrosOf(day) {
+  const out = { pr: 0, gl: 0, li: 0, miss: 0, n: 0 };
+  MEALS.forEach(([k]) => day.meals[k].forEach((it) => {
+    out.n++;
+    if (MAC.every(([m]) => typeof it[m] !== 'number')) { out.miss++; return; }
+    MAC.forEach(([m]) => { out[m] += it[m] || 0; });
+  }));
+  return out;
+}
+function macroCard(p, day) {
+  const g = macroGoals(p), t = macrosOf(day);
+  return `<section class="card macros"><div class="row"><div class="lab">Protéines, glucides, lipides</div>
+      <button class="mute" style="text-decoration:underline;min-height:32px;font-size:13px" data-act="sec" data-arg="obj">Cibles</button></div>
+    ${MAC.map(([m, label, col]) => `<div class="mrow"><span>${label}</span><div class="bar"><i style="width:${Math.min(100, g[m] ? (t[m] / g[m]) * 100 : 0)}%;background:${col}"></i></div><b>${nf(Math.round(t[m]))} <small>/ ${nf(g[m])} g</small></b></div>`).join('')}
+    ${t.miss ? `<p class="note">${t.miss === t.n ? 'Aucun détail pour les aliments de cette journée.' : pl(t.miss, 'aliment', 'aliments') + ' sur ' + t.n + ' sans détail : le vrai total est plus haut.'}</p>` : ''}</section>`;
+}
+
 /* ---------- Habitudes : deux sortes ----------
    « do »    : à faire, une case par jour, avec un nombre de jours visé par semaine (perWeek, 7 = tous les jours).
    « limit » : à limiter, un compteur par jour avec un maximum (max).
@@ -177,6 +208,7 @@ function viewHome() {
       <div><dt>Brûlé (montre)</dt><dd style="color:#C6F24E">${p.noBurn ? '' : '+ '}${nf(burn)}</dd></div>
       <div class="sum"><dt>Objectif</dt><dd>${nf(p.goalCal)}</dd></div></dl>
   </section>
+  ${macroCard(p, day)}
   <div class="two">
     <section class="card water"><div class="lab">Eau</div>
       <div class="big">${day.water} / ${waterGoal(p)} <small>verres</small></div>
@@ -210,12 +242,13 @@ function viewFood() {
   <section class="card orange"><div class="row" style="align-items:baseline"><div class="big" style="font-size:30px">${nf(eat)} <small style="font-weight:600">/ ${nf(budget)} cal</small></div>
     <b style="font-size:13px">${left < 0 ? nf(-left) + ' de trop' : nf(left) + ' restantes'}</b></div>
     <div class="bar"><i style="width:${Math.min(100, budget ? (eat / budget) * 100 : 0)}%"></i></div></section>
+  ${macroCard(p, day)}
   ${MEALS.map(([k, label]) => {
     const items = day.meals[k], tot = items.reduce((a, it) => a + it.cal, 0);
     return `<section class="card" style="gap:6px"><div class="row"><h2 style="font-size:16px">${label}</h2>
       <div class="row"><span class="mute" style="font-weight:700">${nf(tot)} cal</span>
       <button class="icon ${items.length ? 'soft' : 'blue'}" data-act="addFood" data-arg="${k}" aria-label="Ajouter à ${label}">${svg('plus', 20, 2.5)}</button></div></div>
-      ${items.length ? items.map((it, i) => `<div class="item"><span>${esc(it.name)}</span><b>${nf(it.cal)}</b>
+      ${items.length ? items.map((it, i) => `<div class="item"><span>${esc(it.name)}${MAC.some(([m]) => typeof it[m] === 'number') ? `<small class="mac">P ${nf(Math.round(it.pr || 0))} · G ${nf(Math.round(it.gl || 0))} · L ${nf(Math.round(it.li || 0))} g</small>` : ''}</span><b>${nf(it.cal)}</b>
         <button class="icon ghost" data-act="delFood" data-arg="${k}" data-i="${i}" aria-label="Enlever ${esc(it.name)}">${svg('x', 16)}</button></div>`).join('') : `<div class="mute">Rien d'entré encore</div>`}
       ${!items.length && hier[k].length ? `<button class="btn soft" data-act="likeYesterday" data-arg="${k}">Comme ${ui.date === today() ? 'hier' : 'la veille'} · ${nf(hier[k].reduce((a, it) => a + it.cal, 0))} cal</button>` : ''}
       ${items.length >= 2 ? `<button class="linkbtn" data-act="saveCombo" data-arg="${k}">Sauvegarder ce repas</button>` : ''}
@@ -376,6 +409,10 @@ function viewSet() {
   if (ui.sec === 'obj') return page('Objectifs', `<section class="card"><label>Objectif de calories par jour<input type="text" inputmode="numeric" id="s-cal" value="${p.goalCal}"></label>
     <label>Poids visé (lb)<input type="text" inputmode="decimal" id="s-tw" value="${p.targetW ? wf(p.targetW) : ''}" placeholder="ex. 195"></label>
     <button class="btn" data-act="saveSet">Enregistrer</button></section>
+    <section class="card"><h2>Protéines, glucides, lipides</h2>
+      <p class="mute">${p.macros ? 'Tes cibles à toi' : 'Cibles calculées par l\'app'} : <b>${nf(macroGoals(p).pr)} g</b> de protéines, <b>${nf(macroGoals(p).gl)} g</b> de glucides, <b>${nf(macroGoals(p).li)} g</b> de lipides par jour.</p>
+      <div class="acts"><button class="btn soft" data-act="macEdit">Modifier</button>${p.macros ? `<button class="btn soft" data-act="macAuto">Calcul automatique</button>` : ''}</div>
+      <p class="note">Le calcul part de ton poids pis de ton objectif de calories : environ 1,4 g de protéines par kilo, 30 % des calories en lipides, le reste en glucides. Il se réajuste quand ton poids ou ton objectif change. Ce sont des repères généraux, pas un avis médical : une nutritionniste peut te donner des cibles à ta mesure.</p></section>
     <section class="card"><h2>Calcul calorique</h2><p class="mute">Estime tes calories par jour selon ton âge, ta taille, ton poids pis ton niveau d'activité.</p>
     <button class="btn soft" data-act="calc">Calculer mon objectif</button></section>
     <section class="card"><h2>Pesée de la semaine</h2>${sw('weigh', r.weigh, 'Me rappeler de me peser')}
@@ -507,6 +544,15 @@ const ACT = {
   set: () => { ui.set = true; ui.sec = null; window.scrollTo(0, 0); },
   sec: (a) => { ui.set = true; ui.sec = a.arg || null; window.scrollTo(0, 0); if (a.arg === 'montre' && typeof moLoadCodes === 'function') moLoadCodes(); },
   back: () => { ui.set = false; ui.sec = null; },
+  macEdit: () => {
+    const p = P(), g = macroGoals(p);
+    ask('Mes cibles par jour', MAC.map(([m, label]) => ({ key: m, label: label + ' (g)', type: 'num', value: g[m] })), (v) => {
+      const x = {}; MAC.forEach(([m]) => { x[m] = Math.max(0, Math.min(1000, Math.round(num(v[m]) || 0))); });
+      if (x.pr > 0) p.macros = x;
+    }, { note: 'Pour 4 calories par gramme de protéines ou de glucides, pis 9 par gramme de lipides.' });
+    return false;
+  },
+  macAuto: () => { delete P().macros; },
   goutsOk: () => {
     const g = {}; G_KEYS.forEach((k) => { const el = document.querySelector('[data-g=' + k + ']'); if (el) g[k] = cleanG(el.value); });
     P().gouts = g; ui.sec = null; window.scrollTo(0, 0);

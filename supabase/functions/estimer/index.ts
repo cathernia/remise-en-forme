@@ -11,7 +11,9 @@ const CORS = {
 const CONSIGNE = [
   'Tu estimes les calories d\'un repas pour une app de suivi alimentaire au Québec.',
   'Liste chaque aliment ou boisson avec une portion estimée et ses calories (kcal).',
-  'Réponds seulement en JSON : {"items":[{"name":"...","portion":"...","cal":123}],"note":"..."}',
+  'Réponds seulement en JSON :',
+  '{"items":[{"name":"...","portion":"...","cal":123,"prot":10,"gluc":20,"lip":5}],"note":"..."}',
+  'prot, gluc, lip : protéines, glucides pis lipides de la portion, en grammes (nombres).',
   'name : court, en français d\'ici. portion : en mots simples (1 tasse, 2 tranches).',
   'cal : un entier. Compte le gras de cuisson, les sauces pis les vinaigrettes probables.',
   'Au plus 8 aliments. Regroupe ce qui va ensemble (un sandwich = un aliment).',
@@ -24,7 +26,8 @@ const COACH = [
   'Tu tutoies, en français québécois familier mais clair. Ton encourageant, franc, jamais moralisateur.',
   'Réponses courtes : 120 mots au plus, sauf si on te demande une liste ou une recette.',
   'Texte simple seulement : pas de markdown, pas d\'astérisques. Pour une liste, une ligne par élément qui commence par un tiret.',
-  'Sers-toi des données fournies (calories restantes, repas du jour, habitudes, poids, défi à deux).',
+  'Sers-toi des données fournies (calories restantes, macros, repas du jour, habitudes, poids, défi à deux).',
+  'Pour une idée de repas, tiens compte des protéines, glucides pis lipides qui restent à aller chercher.',
   'Pour une idée de repas : 2 ou 3 options concrètes, avec les calories approximatives de chacune,',
   'qui entrent dans les calories restantes. Des aliments faciles à trouver à l\'épicerie au Québec.',
   'Pour une idée de défi : réaliste, mesurable, d\'une durée de 1 à 4 semaines, faisable à deux.',
@@ -41,6 +44,12 @@ function rep(corps, statut = 200) {
   return new Response(JSON.stringify(corps), { status: statut, headers });
 }
 
+// Un macro en grammes, gardé seulement si l'IA a donné un nombre plausible.
+function gramme(cle, v) {
+  const n = Number(v);
+  return v === null || v === undefined || v === '' || !isFinite(n) || n < 0 ? {} : { [cle]: Math.min(500, Math.round(n * 10) / 10) };
+}
+
 function nettoyer(texte) {
   const brut = String(texte || '');
   const data = JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
@@ -48,6 +57,7 @@ function nettoyer(texte) {
     name: String(x.name || '').trim().slice(0, 60),
     portion: String(x.portion || '').trim().slice(0, 40),
     cal: Math.max(0, Math.min(3000, Math.round(Number(x.cal) || 0))),
+    ...gramme('pr', x.prot), ...gramme('gl', x.gluc), ...gramme('li', x.lip),
   })).filter((x) => x.name);
   return { items, note: String(data.note || '').trim().slice(0, 200) };
 }

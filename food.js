@@ -2,207 +2,216 @@
 /* Ajout d'un aliment : recherche dans une liste d'aliments courants, quantité, pis scan de code-barres (Open Food Facts).
    Les calories de la liste sont des approximations pour une portion typique. */
 
-const FOODS = `Œuf|1 gros|78
-Œuf brouillé|1 œuf|100
-Omelette nature|2 œufs|190
-Rôtie de pain blanc|1 tranche|80
-Rôtie de pain brun|1 tranche|75
-Pain|1 tranche|80
-Beurre|1 c. à thé|35
-Margarine|1 c. à thé|35
-Beurre d'arachide|1 c. à soupe|95
-Confiture|1 c. à soupe|50
-Cretons|1 c. à soupe|45
-Fromage à la crème|1 c. à soupe|50
-Bagel nature|1|270
-Muffin anglais|1|130
-Croissant|1|230
-Muffin aux bleuets|1 moyen|380
-Crêpe|1 moyenne|110
-Gaufre|1|200
-Pain doré|1 tranche|150
-Sirop d'érable|1 c. à soupe|52
-Céréales sucrées|1 tasse|150
-Gruau nature|1 tasse cuit|160
-Gruau instantané aromatisé|1 sachet|130
-Granola|1/2 tasse|220
-Yogourt nature|175 g|100
-Yogourt aux fruits|175 g|150
-Yogourt grec nature|175 g|100
-Bacon|1 tranche|45
-Saucisse à déjeuner|1|85
-Jambon tranché|2 tranches|60
-Fèves au lard|1/2 tasse|190
-Patates rissolées|1/2 tasse|160
-Café noir|1 tasse|2
-Café 1 lait 1 sucre|1 tasse|35
-Café 2 laits|1 tasse|40
-Café 2 crèmes 2 sucres|1 tasse|100
-Café latte|1 moyen|190
-Cappuccino|1 moyen|120
-Thé|1 tasse|2
-Lait 2 %|1 tasse|130
-Lait au chocolat|1 tasse|190
-Chocolat chaud|1 tasse|190
-Jus d'orange|1 tasse|110
-Jus de pomme|1 tasse|115
-Smoothie aux fruits|1 tasse|180
-Liqueur|1 canette 355 ml|150
-Liqueur diète|1 canette|0
-Eau pétillante|1 canette|0
-Boisson énergisante|250 ml|110
-Boisson pour sportifs|591 ml|140
-Bière|1 bouteille 341 ml|150
-Bière légère|1 bouteille 341 ml|100
-Vin|1 verre 150 ml|125
-Spiritueux|1 oz|65
-Pomme|1 moyenne|95
-Banane|1 moyenne|105
-Orange|1 moyenne|65
-Clémentine|1|35
-Poire|1 moyenne|100
-Pêche|1 moyenne|60
-Raisins|1 tasse|105
-Fraises|1 tasse|50
-Bleuets|1 tasse|85
-Framboises|1 tasse|65
-Melon d'eau|1 tasse|45
-Cantaloup|1 tasse|55
-Ananas|1 tasse|80
-Kiwi|1|45
-Mangue|1|200
-Avocat|1/2|160
-Compote de pommes non sucrée|1/2 tasse|50
-Carotte|1 moyenne|25
-Céleri|1 branche|6
-Concombre|1/2|20
-Tomate|1 moyenne|22
-Poivron|1|30
-Brocoli cuit|1 tasse|55
-Chou-fleur|1 tasse|30
-Haricots verts|1 tasse|40
-Maïs en épi|1 épi|90
-Petits pois|1/2 tasse|60
-Champignons|1 tasse|20
-Épinards crus|1 tasse|7
-Salade verte sans vinaigrette|2 tasses|20
-Vinaigrette|1 c. à soupe|70
-Vinaigrette légère|1 c. à soupe|25
-Salade César avec vinaigrette|1 bol|350
-Salade de chou crémeuse|1/2 tasse|150
-Riz blanc cuit|1 tasse|205
-Riz brun cuit|1 tasse|215
-Pâtes cuites nature|1 tasse|220
-Spaghetti sauce à la viande|1 assiette|550
-Macaroni au fromage|1 tasse|350
-Lasagne|1 portion|400
-Pomme de terre au four|1 moyenne|160
-Patates pilées|1 tasse|210
-Frites|portion moyenne|380
-Patate douce|1 moyenne|115
-Pain à hamburger|1|140
-Pain à hot-dog|1|120
-Tortilla|1 grande|210
-Pita|1|165
-Quinoa cuit|1 tasse|220
-Couscous cuit|1 tasse|175
-Poitrine de poulet grillée|100 g|165
-Cuisse de poulet avec peau|1|210
-Ailes de poulet|6|480
-Croquettes de poulet|6|280
-Poulet frit|2 morceaux|500
-Bœuf haché cuit|100 g|250
-Steak|150 g|350
-Rôti de bœuf|100 g|190
-Côtelette de porc|1|220
-Filet de porc|100 g|145
-Jambon cuit|100 g|145
-Dinde tranchée|100 g|135
-Saucisse|1 grosse|280
-Boulettes de viande|4|280
-Saumon|150 g|310
-Poisson blanc|150 g|160
-Poisson pané|2 filets|280
-Thon en conserve égoutté|1 boîte|120
-Crevettes|100 g|100
-Tofu ferme|100 g|145
-Légumineuses cuites|1/2 tasse|115
-Pâté chinois|1 portion|450
-Tourtière|1 pointe|450
-Pâté au poulet|1 portion|480
-Ragoût de boulettes|1 portion|400
-Chili|1 tasse|290
-Quiche|1 pointe|380
-Soupe aux légumes|1 tasse|90
-Soupe poulet et nouilles|1 tasse|75
-Soupe aux pois|1 tasse|190
-Crème de légumes|1 tasse|150
-Hamburger|1|300
-Cheeseburger|1|350
-Burger double avec fromage|1|750
-Hot-dog|1|280
-Poutine|petite|550
-Poutine|régulière|900
-Pizza au fromage|1 pointe|285
-Pizza toute garnie|1 pointe|330
-Sous-marin|6 pouces|450
-Sandwich au jambon|1|350
-Sandwich au poulet|1|420
-Sandwich aux œufs|1|350
-Club sandwich sans frites|1|600
-Grilled cheese|1|400
-Wrap au poulet|1|450
-Taco|1|170
-Burrito|1|500
-Sushis|6 morceaux|250
-Pad thaï|1 assiette|800
-Riz frit|1 tasse|330
-Poulet Général Tao avec riz|1 portion|850
-Rouleau impérial|1|150
-Shish taouk|1 assiette|800
-Shawarma en pita|1|550
-Rondelles d'oignon|1 portion|400
-Fromage cheddar|30 g|115
-Fromage en grains|50 g|200
-Fromage mozzarella|30 g|85
-Fromage cottage|1/2 tasse|100
-Tranche de fromage|1|70
-Bâtonnet de fromage|1|70
-Crème 15 %|1 c. à soupe|25
-Crème sure|1 c. à soupe|25
-Crème glacée|1/2 tasse|145
-Crème glacée molle|1 cornet moyen|230
-Popsicle|1|45
-Chips|petit sac 40 g|220
-Maïs soufflé nature|3 tasses|100
-Craquelins|6|80
-Barre tendre|1|120
-Barre protéinée|1|200
-Barre de chocolat|1|230
-Chocolat noir|2 carrés|110
-Biscuit aux brisures de chocolat|1|80
-Beigne|1|260
-Gâteau|1 morceau|350
-Tarte aux pommes|1 pointe|300
-Tarte au sucre|1 pointe|410
-Brownie|1|240
-Pouding|1 coupe|110
-Jello|1 coupe|70
-Noix mélangées|1/4 tasse|200
-Amandes|1/4 tasse|205
-Arachides|1/4 tasse|210
-Raisins secs|1/4 tasse|110
-Houmous|2 c. à soupe|70
-Trempette crémeuse|2 c. à soupe|120
-Bonbons|petite poignée|100
-Ketchup|1 c. à soupe|20
-Mayonnaise|1 c. à soupe|100
-Moutarde|1 c. à thé|5
-Sauce BBQ|1 c. à soupe|30
-Sauce brune|1/4 tasse|30
-Huile d'olive|1 c. à soupe|120
-Sucre|1 c. à thé|16
-Miel|1 c. à soupe|64`.split('\n').map((l) => { const [name, portion, cal] = l.split('|'); return { name, portion, cal: +cal }; });
+const FOODS = `Œuf|1 gros|78|6|0.5|5
+Œuf brouillé|1 œuf|100|7|1|7.5
+Omelette nature|2 œufs|190|13|1|15
+Rôtie de pain blanc|1 tranche|80|2.5|15|1
+Rôtie de pain brun|1 tranche|75|3|13|1
+Pain|1 tranche|80|2.5|15|1
+Beurre|1 c. à thé|35|0|0|4
+Margarine|1 c. à thé|35|0|0|4
+Beurre d'arachide|1 c. à soupe|95|4|3|8
+Confiture|1 c. à soupe|50|0|13|0
+Cretons|1 c. à soupe|45|2.5|0.5|3.5
+Fromage à la crème|1 c. à soupe|50|1|1|5
+Bagel nature|1|270|10|53|1.5
+Muffin anglais|1|130|5|25|1
+Croissant|1|230|5|26|12
+Muffin aux bleuets|1 moyen|380|5|55|16
+Crêpe|1 moyenne|110|3|14|4.5
+Gaufre|1|200|5|25|9
+Pain doré|1 tranche|150|5|16|7
+Sirop d'érable|1 c. à soupe|52|0|13|0
+Céréales sucrées|1 tasse|150|2|34|1
+Gruau nature|1 tasse cuit|160|6|27|3
+Gruau instantané aromatisé|1 sachet|130|3|26|2
+Granola|1/2 tasse|220|5|32|8
+Yogourt nature|175 g|100|7|10|3
+Yogourt aux fruits|175 g|150|6|26|2.5
+Yogourt grec nature|175 g|100|17|7|0.5
+Bacon|1 tranche|45|3|0|3.5
+Saucisse à déjeuner|1|85|4|0.5|7.5
+Jambon tranché|2 tranches|60|9|1|2
+Fèves au lard|1/2 tasse|190|9|32|3
+Patates rissolées|1/2 tasse|160|2|20|8
+Café noir|1 tasse|2|0|0|0
+Café 1 lait 1 sucre|1 tasse|35|0.5|6|1
+Café 2 laits|1 tasse|40|1.5|2.5|2.5
+Café 2 crèmes 2 sucres|1 tasse|100|1|10|6
+Café latte|1 moyen|190|10|15|9
+Cappuccino|1 moyen|120|6|10|6
+Thé|1 tasse|2|0|0|0
+Lait 2 %|1 tasse|130|9|12|5
+Lait au chocolat|1 tasse|190|8|27|5
+Chocolat chaud|1 tasse|190|8|27|6
+Jus d'orange|1 tasse|110|2|26|0
+Jus de pomme|1 tasse|115|0|28|0
+Smoothie aux fruits|1 tasse|180|4|38|1.5
+Liqueur|1 canette 355 ml|150|0|39|0
+Liqueur diète|1 canette|0|0|0|0
+Eau pétillante|1 canette|0|0|0|0
+Boisson énergisante|250 ml|110|0|28|0
+Boisson pour sportifs|591 ml|140|0|36|0
+Bière|1 bouteille 341 ml|150|1.5|13|0
+Bière légère|1 bouteille 341 ml|100|1|5|0
+Vin|1 verre 150 ml|125|0|4|0
+Spiritueux|1 oz|65|0|0|0
+Pomme|1 moyenne|95|0.5|25|0
+Banane|1 moyenne|105|1.5|27|0.5
+Orange|1 moyenne|65|1|16|0
+Clémentine|1|35|0.5|9|0
+Poire|1 moyenne|100|0.5|27|0
+Pêche|1 moyenne|60|1|15|0
+Raisins|1 tasse|105|1|27|0
+Fraises|1 tasse|50|1|12|0.5
+Bleuets|1 tasse|85|1|21|0.5
+Framboises|1 tasse|65|1.5|15|1
+Melon d'eau|1 tasse|45|1|11|0
+Cantaloup|1 tasse|55|1.5|13|0
+Ananas|1 tasse|80|1|22|0
+Kiwi|1|45|1|10|0.5
+Mangue|1|200|3|50|1
+Avocat|1/2|160|2|9|15
+Compote de pommes non sucrée|1/2 tasse|50|0|14|0
+Carotte|1 moyenne|25|0.5|6|0
+Céleri|1 branche|6|0|1|0
+Concombre|1/2|20|1|4|0
+Tomate|1 moyenne|22|1|5|0
+Poivron|1|30|1|7|0
+Brocoli cuit|1 tasse|55|4|11|0.5
+Chou-fleur|1 tasse|30|2|6|0
+Haricots verts|1 tasse|40|2|9|0
+Maïs en épi|1 épi|90|3|19|1.5
+Petits pois|1/2 tasse|60|4|11|0
+Champignons|1 tasse|20|3|3|0
+Épinards crus|1 tasse|7|1|1|0
+Salade verte sans vinaigrette|2 tasses|20|1.5|4|0
+Vinaigrette|1 c. à soupe|70|0|1|7.5
+Vinaigrette légère|1 c. à soupe|25|0|3|1.5
+Salade César avec vinaigrette|1 bol|350|8|14|29
+Salade de chou crémeuse|1/2 tasse|150|1|14|10
+Riz blanc cuit|1 tasse|205|4|45|0.5
+Riz brun cuit|1 tasse|215|5|45|2
+Pâtes cuites nature|1 tasse|220|8|43|1.5
+Spaghetti sauce à la viande|1 assiette|550|28|68|18
+Macaroni au fromage|1 tasse|350|12|45|13
+Lasagne|1 portion|400|22|35|19
+Pomme de terre au four|1 moyenne|160|4|37|0
+Patates pilées|1 tasse|210|4|35|7
+Frites|portion moyenne|380|4|48|19
+Patate douce|1 moyenne|115|2|27|0
+Pain à hamburger|1|140|4.5|26|2
+Pain à hot-dog|1|120|4|22|2
+Tortilla|1 grande|210|6|35|5
+Pita|1|165|5.5|33|1
+Quinoa cuit|1 tasse|220|8|39|3.5
+Couscous cuit|1 tasse|175|6|36|0.5
+Poitrine de poulet grillée|100 g|165|31|0|3.5
+Cuisse de poulet avec peau|1|210|21|0|14
+Ailes de poulet|6|480|40|0|35
+Croquettes de poulet|6|280|14|17|17
+Poulet frit|2 morceaux|500|35|18|31
+Bœuf haché cuit|100 g|250|26|0|16
+Steak|150 g|350|40|0|20
+Rôti de bœuf|100 g|190|28|0|8
+Côtelette de porc|1|220|26|0|12
+Filet de porc|100 g|145|26|0|4
+Jambon cuit|100 g|145|21|1.5|5.5
+Dinde tranchée|100 g|135|25|1|3
+Saucisse|1 grosse|280|14|2|24
+Boulettes de viande|4|280|18|8|19
+Saumon|150 g|310|33|0|19
+Poisson blanc|150 g|160|34|0|2
+Poisson pané|2 filets|280|14|24|14
+Thon en conserve égoutté|1 boîte|120|26|0|1
+Crevettes|100 g|100|21|0|1.5
+Tofu ferme|100 g|145|15|3|8.5
+Légumineuses cuites|1/2 tasse|115|8|20|0.5
+Pâté chinois|1 portion|450|24|40|21
+Tourtière|1 pointe|450|16|32|28
+Pâté au poulet|1 portion|480|18|40|27
+Ragoût de boulettes|1 portion|400|26|18|24
+Chili|1 tasse|290|20|25|12
+Quiche|1 pointe|380|13|22|26
+Soupe aux légumes|1 tasse|90|3|17|1
+Soupe poulet et nouilles|1 tasse|75|4|9|2.5
+Soupe aux pois|1 tasse|190|11|30|3
+Crème de légumes|1 tasse|150|3|15|8.5
+Hamburger|1|300|15|30|13
+Cheeseburger|1|350|18|31|17
+Burger double avec fromage|1|750|42|40|46
+Hot-dog|1|280|10|24|16
+Poutine|petite|550|17|55|29
+Poutine|régulière|900|28|90|47
+Pizza au fromage|1 pointe|285|12|36|10
+Pizza toute garnie|1 pointe|330|14|36|14
+Sous-marin|6 pouces|450|22|50|18
+Sandwich au jambon|1|350|18|34|15
+Sandwich au poulet|1|420|26|36|19
+Sandwich aux œufs|1|350|13|32|19
+Club sandwich sans frites|1|600|34|42|32
+Grilled cheese|1|400|15|30|24
+Wrap au poulet|1|450|26|40|20
+Taco|1|170|8|13|10
+Burrito|1|500|22|58|20
+Sushis|6 morceaux|250|9|45|3.5
+Pad thaï|1 assiette|800|30|105|28
+Riz frit|1 tasse|330|8|45|13
+Poulet Général Tao avec riz|1 portion|850|32|105|33
+Rouleau impérial|1|150|4|16|8
+Shish taouk|1 assiette|800|45|85|31
+Shawarma en pita|1|550|30|48|26
+Rondelles d'oignon|1 portion|400|5|45|22
+Fromage cheddar|30 g|115|7|0.5|9.5
+Fromage en grains|50 g|200|12|1|16.5
+Fromage mozzarella|30 g|85|6|1|6.5
+Fromage cottage|1/2 tasse|100|13|5|3
+Tranche de fromage|1|70|4|1|5.5
+Bâtonnet de fromage|1|70|6|0.5|5
+Crème 15 %|1 c. à soupe|25|0.5|0.5|2.5
+Crème sure|1 c. à soupe|25|0.5|0.5|2.5
+Crème glacée|1/2 tasse|145|2.5|17|7.5
+Crème glacée molle|1 cornet moyen|230|6|36|7
+Popsicle|1|45|0|11|0
+Chips|petit sac 40 g|220|2.5|21|14
+Maïs soufflé nature|3 tasses|100|3|19|1
+Craquelins|6|80|1.5|12|3
+Barre tendre|1|120|2|20|4
+Barre protéinée|1|200|15|22|6
+Barre de chocolat|1|230|3|27|13
+Chocolat noir|2 carrés|110|1.5|9|8
+Biscuit aux brisures de chocolat|1|80|1|11|4
+Beigne|1|260|4|31|14
+Gâteau|1 morceau|350|4|50|15
+Tarte aux pommes|1 pointe|300|2.5|43|14
+Tarte au sucre|1 pointe|410|4|60|17
+Brownie|1|240|3|33|11
+Pouding|1 coupe|110|2|20|3
+Jello|1 coupe|70|1.5|17|0
+Noix mélangées|1/4 tasse|200|6|7|17.5
+Amandes|1/4 tasse|205|7.5|7.5|18
+Arachides|1/4 tasse|210|9.5|6|18
+Raisins secs|1/4 tasse|110|1|29|0
+Houmous|2 c. à soupe|70|2|5|5
+Trempette crémeuse|2 c. à soupe|120|0.5|2|12.5
+Bonbons|petite poignée|100|0|25|0
+Ketchup|1 c. à soupe|20|0|5|0
+Mayonnaise|1 c. à soupe|100|0|0|11
+Moutarde|1 c. à thé|5|0|0.5|0.5
+Sauce BBQ|1 c. à soupe|30|0|7|0
+Sauce brune|1/4 tasse|30|1|4|1
+Huile d'olive|1 c. à soupe|120|0|0|13.5
+Sucre|1 c. à thé|16|0|4|0
+Miel|1 c. à soupe|64|0|17|0`.split('\n').map((l) => { const [name, portion, cal, pr, gl, li] = l.split('|'); return { name, portion, cal: +cal, pr: +pr, gl: +gl, li: +li }; });
+
+/* Macros d'un aliment : pr (protéines), gl (glucides), li (lipides), en grammes. Absents quand on les connaît pas. */
+const MK = ['pr', 'gl', 'li'];
+const r1 = (x) => Math.round(x * 10) / 10;
+// Recopie les macros connus de « src » dans « item », multipliés par k (quantité ou correction des calories).
+function withMac(item, src, k) {
+  MK.forEach((m) => { const v = typeof src[m] === 'string' ? num(src[m]) : src[m]; if (typeof v === 'number' && isFinite(v) && v >= 0) item[m] = r1(v * k); });
+  return item;
+}
 
 const norm = (s) => String(s).toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9% ]+/g, ' ').trim();
 FOODS.forEach((f) => { f.n = norm(f.name); });
@@ -210,7 +219,7 @@ FOODS.forEach((f) => { f.n = norm(f.name); });
 function searchFoods(q, favs) {
   const toks = norm(q).split(/\s+/).filter(Boolean);
   if (!toks.length || toks.join('').length < 2) return [];
-  const all = (favs || []).map((f) => ({ name: f.name, portion: 'favori', cal: f.cal, n: norm(f.name), fav: true })).concat(FOODS);
+  const all = (favs || []).map((f) => (withMac({ name: f.name, portion: 'favori', cal: f.cal, n: norm(f.name), fav: true }, f, 1))).concat(FOODS);
   const score = (f) => (f.n.startsWith(toks[0]) ? 0 : f.n.split(' ').some((w) => w.startsWith(toks[0])) ? 1 : 2) + (f.fav ? -0.5 : 0);
   return all.filter((f) => toks.every((t) => f.n.includes(t))).sort((a, b) => score(a) - score(b) || a.n.length - b.n.length).slice(0, 6);
 }
@@ -237,7 +246,9 @@ async function lookupBarcode(code) {
   const serv = kcal('serving'), cent = kcal('100g');
   if (serv === null && cent === null) throw new Error('Ce produit est dans la base, mais sans ses calories. Entre-les à la main.');
   const name = [p.product_name_fr || p.product_name || 'Produit scanné', p.brands ? p.brands.split(',')[0].trim() : ''].filter(Boolean).join(' · ').slice(0, 60);
-  return serv !== null && p.serving_size ? { name, portion: '1 portion (' + p.serving_size + ')', cal: Math.round(serv) } : { name, portion: '100 g ou 100 ml', cal: Math.round(cent ?? serv) };
+  const bySrv = serv !== null && p.serving_size, k = bySrv ? 'serving' : (cent !== null ? '100g' : 'serving');
+  const mac = { pr: n['proteins_' + k], gl: n['carbohydrates_' + k], li: n['fat_' + k] };
+  return withMac(bySrv ? { name, portion: '1 portion (' + p.serving_size + ')', cal: Math.round(serv) } : { name, portion: '100 g ou 100 ml', cal: Math.round(cent ?? serv) }, mac, 1);
 }
 
 /* ---------- Estimation par IA : photo ou description, envoyée à la fonction « estimer » de Supabase ---------- */
@@ -272,7 +283,9 @@ async function askIA(body) {
 /* ---------- Fenêtre d'ajout ---------- */
 function foodDialog(meal) {
   const p = P(), label = MEALS.find((m) => m[0] === meal)[1], dlg = $('#dlg');
-  const st = { name: '', portion: '', cal: '', qty: '1', fav: false, note: '', err: '' };
+  const st = { name: '', portion: '', cal: '', qty: '1', fav: false, note: '', err: '', pr: '', gl: '', li: '' };
+  const fr = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : '');
+  const setMac = (x) => { MK.forEach((m) => { st[m] = fr(x[m]); }); };
   const close = () => { stopScan(); dlg.close(); };
   const total = () => { const c = num(st.cal), q = num(st.qty); return c !== null && q !== null && q > 0 ? Math.round(c * q) : null; };
 
@@ -286,6 +299,10 @@ function foodDialog(meal) {
       ${st.portion ? `<p class="note" id="f-por">Portion : ${esc(st.portion)}${st.note ? ' · ' + esc(st.note) : ''}</p>` : ''}
       <div class="acts"><label>Quantité<input type="text" inputmode="decimal" name="qty" value="${esc(st.qty)}" autocomplete="off"></label>
         <label>Calories par portion<input type="text" inputmode="decimal" name="cal" value="${esc(st.cal)}" placeholder="ex. 450" autocomplete="off"></label></div>
+      <div class="three mac3"><label>Protéines (g)<input type="text" inputmode="decimal" name="pr" value="${esc(st.pr)}" autocomplete="off"></label>
+        <label>Glucides (g)<input type="text" inputmode="decimal" name="gl" value="${esc(st.gl)}" autocomplete="off"></label>
+        <label>Lipides (g)<input type="text" inputmode="decimal" name="li" value="${esc(st.li)}" autocomplete="off"></label></div>
+      <p class="note">Par portion, si tu les connais. Laisse vide sinon.</p>
       <p id="f-tot" class="tot">${t === null ? '' : 'Total : ' + nf(t) + ' cal'}</p>
       ${st.err ? `<p class="note" style="color:#8A0F0F">${esc(st.err)}</p>` : ''}
       <label class="check"><input type="checkbox" name="fav" ${st.fav ? 'checked' : ''}>Garder dans mes favoris</label>
@@ -294,14 +311,14 @@ function foodDialog(meal) {
       <input type="file" id="f-file" accept="image/*" capture="environment" hidden>` : ''}
       <div class="acts"><button type="button" class="btn soft" data-close>Annuler</button><button class="btn">Ajouter</button></div></form>`;
     const f = dlg.querySelector('form'), sug = dlg.querySelector('#f-sug');
-    const sync = () => { st.name = f.name.value; st.qty = f.qty.value; st.cal = f.cal.value; st.fav = f.fav.checked; const x = total(); dlg.querySelector('#f-tot').textContent = x === null ? '' : 'Total : ' + nf(x) + ' cal'; };
+    const sync = () => { st.name = f.name.value; st.qty = f.qty.value; st.cal = f.cal.value; st.fav = f.fav.checked; MK.forEach((m) => { st[m] = f[m].value; }); const x = total(); dlg.querySelector('#f-tot').textContent = x === null ? '' : 'Total : ' + nf(x) + ' cal'; };
     const showSug = () => {
       const list = searchFoods(f.name.value, p.favs);
       sug.innerHTML = list.map((x, i) => `<button type="button" data-i="${i}"><span>${esc(x.name)}<small>${esc(x.portion)}</small></span><b>${nf(x.cal)} cal</b></button>`).join('');
-      sug.querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = list[+b.dataset.i]; st.name = x.name; st.portion = x.fav ? '' : x.portion; st.cal = String(x.cal); st.qty = f.qty.value || '1'; st.note = x.fav ? '' : 'valeur approximative'; st.err = ''; st.fav = f.fav.checked; form(); dlg.querySelector('[name=qty]').select(); }; });
+      sug.querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = list[+b.dataset.i]; st.name = x.name; st.portion = x.fav ? '' : x.portion; st.cal = String(x.cal); setMac(x); st.qty = f.qty.value || '1'; st.note = x.fav ? '' : 'valeur approximative'; st.err = ''; st.fav = f.fav.checked; form(); dlg.querySelector('[name=qty]').select(); }; });
     };
-    f.name.oninput = () => { if (st.portion) { st.portion = ''; st.note = ''; const n = dlg.querySelector('#f-por'); if (n) n.remove(); } sync(); showSug(); };
-    f.qty.oninput = f.cal.oninput = f.fav.onchange = sync;
+    f.name.oninput = () => { if (st.portion) { st.portion = ''; st.note = ''; const n = dlg.querySelector('#f-por'); if (n) n.remove(); MK.forEach((m) => { f[m].value = ''; }); } sync(); showSug(); };
+    f.qty.oninput = f.cal.oninput = f.fav.onchange = f.pr.oninput = f.gl.oninput = f.li.oninput = sync;
     dlg.querySelectorAll('[data-combo]').forEach((b) => { b.onclick = () => { ensureDay(p, ui.date).meals[meal].push(...p.combos[+b.dataset.combo].items.map((x) => ({ ...x }))); close(); save(); render(); }; });
     dlg.querySelectorAll('[data-fav]').forEach((b) => { b.onclick = () => { ensureDay(p, ui.date).meals[meal].push({ ...p.favs[+b.dataset.fav] }); close(); save(); render(); }; });
     dlg.querySelector('[data-close]').onclick = close;
@@ -317,13 +334,14 @@ function foodDialog(meal) {
       const t2 = total(), q = num(st.qty), name = st.name.trim();
       if (!name || t2 === null) { st.err = !name ? 'Écris le nom de l\'aliment.' : 'Entre les calories pis une quantité plus grande que zéro.'; form(); return; }
       const full = name + (q !== 1 ? ' × ' + String(q).replace('.', ',') : '');
-      ensureDay(p, ui.date).meals[meal].push({ name: full, cal: t2 });
-      if (st.fav && !p.favs.some((x) => x.name.toLowerCase() === full.toLowerCase())) p.favs.push({ name: full, cal: t2 });
+      const item = withMac({ name: full, cal: t2 }, st, q);
+      ensureDay(p, ui.date).meals[meal].push(item);
+      if (st.fav && !p.favs.some((x) => x.name.toLowerCase() === full.toLowerCase())) p.favs.push({ ...item });
       close(); save(); render();
     };
   }
 
-  function found(r) { st.name = r.name; st.portion = r.portion; st.cal = String(r.cal); st.qty = '1'; st.note = 'selon Open Food Facts'; st.err = ''; form(); dlg.querySelector('[name=qty]').select(); }
+  function found(r) { st.name = r.name; st.portion = r.portion; st.cal = String(r.cal); setMac(r); st.qty = '1'; st.note = 'selon Open Food Facts'; st.err = ''; form(); dlg.querySelector('[name=qty]').select(); }
 
   async function scan() {
     const can = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
@@ -399,7 +417,7 @@ function foodDialog(meal) {
       e.preventDefault();
       const picked = [...dlg.querySelectorAll('.est')].map((row, i) => ({ on: row.querySelector('[type=checkbox]').checked, cal: num(row.querySelector('[data-cal]').value), x: r.items[i] })).filter((y) => y.on && y.cal !== null && y.cal >= 0);
       if (!picked.length) return;
-      ensureDay(p, ui.date).meals[meal].push(...picked.map((y) => ({ name: y.x.name + (y.x.portion ? ' (' + y.x.portion + ')' : ''), cal: Math.round(y.cal) })));
+      ensureDay(p, ui.date).meals[meal].push(...picked.map((y) => withMac({ name: y.x.name + (y.x.portion ? ' (' + y.x.portion + ')' : ''), cal: Math.round(y.cal) }, y.x, y.x.cal > 0 ? y.cal / y.x.cal : 1)));
       close(); save(); render();
     };
   }
