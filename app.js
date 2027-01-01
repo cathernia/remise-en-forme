@@ -49,7 +49,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts', 'noBurn', 'macros'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts', 'noBurn', 'macros', 'gourde'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
@@ -91,6 +91,10 @@ function save() { stamp(); saveLocal(); if (typeof syncSoon === 'function') sync
 
 const P = () => S.profiles[S.who];
 const waterGoal = (p) => p.waterGoal || 8;
+// L'eau se compte en verres de 250 ml. Une gourde (p.gourde, en ml) ajoute son équivalent en verres d'un coup.
+const VERRE = 250;
+const vf = (n) => (Math.round(n * 10) / 10).toLocaleString('fr-CA', { maximumFractionDigits: 1 });
+const litres = (verres) => ((verres * VERRE) / 1000).toLocaleString('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' L';
 // Calories actives de la montre ajoutées au budget du jour, sauf si la personne a éteint l'option.
 const burnOf = (p, day) => (p.noBurn ? 0 : (day.watch.cal || 0));
 function remOf(p) {
@@ -211,10 +215,12 @@ function viewHome() {
   ${macroCard(p, day)}
   <div class="two">
     <section class="card water"><div class="lab">Eau</div>
-      <div class="big">${day.water} / ${waterGoal(p)} <small>verres</small></div>
+      <div class="big">${vf(day.water)} / ${waterGoal(p)} <small>verres</small></div>
+      <div class="mute" style="color:#10162F;font-size:12px;font-weight:600">${litres(day.water)} sur ${litres(waterGoal(p))}</div>
       <div class="drops">${Array.from({ length: Math.min(12, waterGoal(p)) }, (_, i) => `<i class="${i < day.water ? 'on' : ''}"></i>`).join('')}</div>
+      ${p.gourde ? `<button class="btn dark" data-act="water" data-arg="${p.gourde / VERRE}">+ 1 gourde · ${litres(p.gourde / VERRE)}</button>` : ''}
       <div class="row" style="gap:6px"><button class="btn dark" data-act="water" data-arg="1">+ 1 verre</button>
-      <button class="icon ghost" style="color:#10162F" data-act="water" data-arg="-1" aria-label="Enlever un verre" ${day.water ? '' : 'disabled'}>${svg('x', 18)}</button></div></section>
+      <button class="icon ghost" style="color:#10162F" data-act="water" data-arg="undo" aria-label="Annuler le dernier ajout d'eau" ${day.water ? '' : 'disabled'}>${svg('x', 18)}</button></div></section>
     <section class="card"><div class="lab">Poids</div>
       ${cur === null ? `<div class="mute">Pas encore de pesée</div><button class="btn dark" style="margin-top:auto" data-act="addW">+ Pesée</button>` : `
       <div class="big">${wf(cur)} <small>lb</small></div>
@@ -420,7 +426,11 @@ function viewSet() {
     <p class="note">Pas de rappel si t'as déjà entré ta pesée ce jour-là.</p>` : ''}</section>${r.weigh ? hint : ''}`);
 
   if (ui.sec === 'eau') return page('Eau', `<section class="card"><h2>Objectif</h2>
-    <label>Verres par jour<select data-p="waterGoal">${[4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `<option value="${n}" ${n === waterGoal(p) ? 'selected' : ''}>${n} verres</option>`).join('')}</select></label></section>
+    <label>Verres par jour<select data-p="waterGoal">${[4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `<option value="${n}" ${n === waterGoal(p) ? 'selected' : ''}>${n} verres · ${litres(n)}</option>`).join('')}</select></label>
+    <p class="note">1 verre = 250 ml. Une bouteille de 500 ml compte pour 2 verres.</p></section>
+    <section class="card"><h2>Ma gourde</h2><p class="mute">Si tu bois à la gourde, entre sa grosseur : un bouton « + 1 gourde » s'ajoute sur l'accueil, pour la noter d'un coup quand elle est finie.</p>
+    <label>Grosseur de ma gourde (ml)<input type="text" inputmode="numeric" data-p="gourde" value="${p.gourde || ''}" placeholder="ex. 1100"></label>
+    ${p.gourde ? `<p class="note">Une gourde de ${nf(p.gourde)} ml compte pour ${vf(p.gourde / VERRE)} verres. Ton objectif de ${waterGoal(p)} verres, c'est ${vf((waterGoal(p) * VERRE) / p.gourde)} gourdes.</p>` : `<p class="note">Laisse vide si t'en as pas.</p>`}</section>
     <section class="card"><h2>Rappel pour boire</h2>${sw('water', r.water, 'Me rappeler de boire')}
     ${r.water ? `${sel('waterEvery', r.waterEvery, 'Fréquence', [[30, 'Aux 30 minutes'], [45, 'Aux 45 minutes'], [60, 'À chaque heure'], [90, 'Aux 90 minutes'], [120, 'Aux 2 heures']])}
     <div class="acts">${time('waterFrom', r.waterFrom, 'À partir de')}${time('waterTo', r.waterTo, 'Jusqu\'à')}</div>
@@ -558,7 +568,11 @@ const ACT = {
     P().gouts = g; ui.sec = null; window.scrollTo(0, 0);
   },
   day: (a) => { const d = addDays(ui.date, +a.arg); if (d <= today()) ui.date = d; },
-  water: (a) => { const d = ensureDay(P(), ui.date); d.water = Math.max(0, Math.min(20, d.water + +a.arg)); },
+  water: (a) => {
+    const d = ensureDay(P(), ui.date), undo = a.arg === 'undo', n = undo ? -(d.wl || 1) : +a.arg;
+    d.water = Math.round(Math.max(0, Math.min(40, d.water + n)) * 10) / 10;
+    if (undo) delete d.wl; else d.wl = n; // le X annule le dernier ajout (un verre ou une gourde)
+  },
   hab: (a) => { const d = ensureDay(P(), a.d); if (d.habits[a.arg]) delete d.habits[a.arg]; else d.habits[a.arg] = true; },
   watch: () => {
     const w = getDay(P(), ui.date).watch;
@@ -727,6 +741,10 @@ document.addEventListener('change', (e) => {
     p.gouts = { ...(p.gouts || {}), [d.g]: cleanG(v) };
   } else if (d.p === 'burnAdd') {
     p.noBurn = !v;
+  } else if (d.p === 'gourde') {
+    const ml = Math.round(num(v) || 0);
+    if (ml >= 100 && ml <= 5000) p.gourde = ml; else delete p.gourde;
+    save(); render(); return;
   } else if (d.p === 'waterGoal') {
     p.waterGoal = Math.max(1, Math.min(20, +v || 8));
   } else return;
@@ -737,7 +755,7 @@ document.addEventListener('change', (e) => {
 /* Bouton « + 1 verre » d'une notification : ajoute le verre au profil de ce cell. */
 function quickWater() {
   const k = (typeof PU !== 'undefined' && PU.cle) || S.who, d = ensureDay(S.profiles[k], today());
-  d.water = Math.min(20, d.water + 1);
+  d.water = Math.round(Math.min(40, d.water + 1) * 10) / 10; d.wl = 1;
   S.who = k; ui.tab = 'home'; ui.set = false; ui.sec = null; ui.date = today();
   save(); render();
 }

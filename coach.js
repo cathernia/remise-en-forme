@@ -25,7 +25,7 @@ function coachCtx() {
   MEALS.forEach(([k, label]) => { const it = day.meals[k]; if (it.length) L.push(label + ' : ' + it.map((x) => x.name + ' (' + x.cal + ' cal)').join(', ')); });
   const mg = macroGoals(p), mt = macrosOf(day);
   L.push('Macros du jour (mangé sur cible) : protéines ' + Math.round(mt.pr) + ' sur ' + mg.pr + ' g, glucides ' + Math.round(mt.gl) + ' sur ' + mg.gl + ' g, lipides ' + Math.round(mt.li) + ' sur ' + mg.li + ' g' + (mt.miss ? ' (' + mt.miss + ' aliments sans détail, donc total sous-estimé)' : ''));
-  L.push('Eau : ' + day.water + ' verres sur ' + waterGoal(p));
+  L.push('Eau : ' + vf(day.water) + ' verres de 250 ml sur ' + waterGoal(p) + (p.gourde ? ' (boit à une gourde de ' + p.gourde + ' ml)' : ''));
   if (cur !== null) L.push('Poids : ' + wf(cur) + ' lb' + (p.targetW ? ', objectif ' + wf(p.targetW) + ' lb' : '') + (lo !== null ? ', ' + signed(lo) + ' lb depuis le départ' : ''));
   p.habits.forEach((h) => {
     if (isLimit(h)) L.push('Habitude à limiter : ' + h.name + ' (max ' + (h.max ?? 1) + ' par jour, aujourd\'hui ' + countOf(p, h, t) + ')');
