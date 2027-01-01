@@ -6,7 +6,7 @@ const MEALS = [['dej', 'Déjeuner'], ['din', 'Dîner'], ['sou', 'Souper'], ['col
 const REM_DEF = { meals: false, mealT: { dej: '09:00', din: '13:00', sou: '19:00' },
   water: false, waterEvery: 60, waterFrom: '08:00', waterTo: '20:00',
   waterLog: 'off', waterLogEnd: '21:00', waterLogT: ['12:00', '17:00', '21:00'],
-  habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00' };
+  habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00', weekly: false };
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +60,7 @@ function load() {
   return { who: 'jo', profiles: { jo: newProfile('Jo'), lori: newProfile('Lori') } };
 }
 let S = load();
-const ui = { tab: 'home', date: today(), set: false, sec: null };
+const ui = { tab: 'home', date: today(), set: false, sec: null, week: null };
 
 /* Horodatage des changements : sert à la synchro pour savoir quelle version est la plus récente. */
 const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((r, x) => { r[x] = v[x]; return r; }, {}) : v);
@@ -195,7 +195,8 @@ function viewHome() {
       <div><b>${burn ? nf(burn) : '—'}</b><span class="mute">cal actives</span></div>
       <div><b>${sl ? Math.floor(sl) + ' h ' + String(Math.round((sl % 1) * 60)).padStart(2, '0') : '—'}</b><span class="mute">sommeil</span></div></div></section>
   <div class="row"><h2>Habitudes du jour</h2><span class="mute" style="font-weight:600">${done} / ${p.habits.length}</span></div>
-  ${p.habits.length ? p.habits.map((h) => habitRow(p, h, ui.date)).join('') : `<button class="btn soft" data-act="addHab">+ Ajouter une première habitude</button>`}`;
+  ${p.habits.length ? p.habits.map((h) => habitRow(p, h, ui.date)).join('') : `<button class="btn soft" data-act="addHab">+ Ajouter une première habitude</button>`}
+  <button class="card weekbtn" data-act="week"><span><b>Ma semaine</b><span class="mute">Tes réussites pis quoi viser ensuite</span></span>${svg('right', 18)}</button>`;
 }
 
 /* ---------- Repas ---------- */
@@ -340,6 +341,7 @@ function viewSet() {
   const sel = (key, val, label, opts) => `<label>${label}<select data-rem="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const hint = notifOn ? '' : `<button class="card hintcard" data-act="sec" data-arg="notif"><span>Les notifications de ${esc(p.name)} sont pas activées sur ce cell : les rappels arriveront pas ici.</span><b>Activer</b></button>`;
 
+  if (ui.sec === 'semaine') return typeof weekPage === 'function' ? weekPage() : '';
   if (ui.sec === 'plan') return page('Mon plan', typeof planPage === 'function' ? planPage() : `<div class="card empty">Le bilan est pas disponible.</div>`);
 
   if (ui.sec === 'profil') return page('Profil', `<section class="card"><label>Nom affiché<input type="text" id="s-name" value="${esc(p.name)}" maxlength="14"></label>

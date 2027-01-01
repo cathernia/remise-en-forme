@@ -174,3 +174,11 @@ dialog { overflow-y: auto; }
 .done.soft { background: var(--peach); }
 .done .btn.soft { background: #fff; }
 .card p { line-height: 1.45; }
+.weekbtn { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; width: 100%; color: var(--mute); min-height: 64px; }
+.weekbtn > span { display: flex; flex-direction: column; gap: 2px; }
+.weekbtn b { color: var(--ink); font-size: 16px; }
+.wins, .nexts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.wins li, .nexts li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4; }
+.wins svg, .nexts svg { flex: none; margin-top: 2px; }
+.nexts svg { color: var(--blue); }
+.limecard h2, .limecard p { margin: 0; }

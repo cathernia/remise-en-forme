@@ -6,7 +6,7 @@ export const FENETRE_EAU = 30; // minutes : un rappel « boire » en retard de p
 const DEF = { meals: false, mealT: { dej: '09:00', din: '13:00', sou: '19:00' },
   water: false, waterEvery: 60, waterFrom: '08:00', waterTo: '20:00',
   waterLog: 'off', waterLogEnd: '21:00', waterLogT: ['12:00', '17:00', '21:00'],
-  habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00' };
+  habits: false, habitsT: '20:30', weigh: false, weighD: 1, weighT: '07:00', weekly: false };
 const mins = (t) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 
 // now = { date: 'AAAA-MM-JJ', min: minutes depuis minuit, dow: 0 (dimanche) à 6 }
@@ -62,6 +62,8 @@ export function rappelsDus(profil, sent, now) {
     const fait = (profil.weights || []).some((x) => x.d === now.date);
     add('pesee', r.weighT, +r.weighD === now.dow && !fait, 'Jour de pesée', 'Monte sur la balance pis entre ton poids.');
   }
+  // Résumé de la semaine : le dimanche à 19 h. La clé « resume » sert aussi d'étiquette, pour ouvrir le résumé au clic.
+  if (r.weekly) add('resume', '19:00', now.dow === 0, 'Ton résumé de la semaine', 'Viens voir tes réussites pis quoi viser la semaine prochaine.');
   return out;
 }
 

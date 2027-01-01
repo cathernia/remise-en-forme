@@ -1,6 +1,6 @@
 /* Garde l'app utilisable hors ligne. Réseau d'abord (en revalidant, pour pas rester pris sur une vieille version), copie locale en secours. */
-const CACHE = 'ref-v14';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'food.js', 'plan.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'ref-v15';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'food.js', 'plan.js', 'report.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -29,14 +29,15 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const eau = e.action === 'verre';
+  const eau = e.action === 'verre', semaine = e.notification.tag === 'resume';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
     for (const c of cs) {
       if (!('focus' in c)) continue;
       const w = await c.focus().catch(() => c);
       if (eau) (w || c).postMessage({ act: 'water' });
+      else if (semaine) (w || c).postMessage({ act: 'week' });
       return;
     }
-    return self.clients.openWindow(eau ? './?eau=1' : './');
+    return self.clients.openWindow(eau ? './?eau=1' : semaine ? './?vue=semaine' : './');
   }));
 });

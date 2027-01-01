@@ -66,6 +66,14 @@ assert.deepEqual(mer(mix3, H(18, 10)), ['h-m']);
 assert.deepEqual(mer(mix3, H(20, 40)), ['hab']);
 assert.deepEqual(rappelsDus({ ...mix, days: {} }, {}, { date: '2027-01-03', min: H(18, 10), dow: 0 }).map((r) => r.key), ['h-m']); // dimanche : la semaine va du lundi 28 au dimanche 3
 
+// Résumé de la semaine : dimanche 19 h seulement
+const hebdo = { rem: { weekly: true } };
+assert.deepEqual(rappelsDus(hebdo, {}, { date: '2027-01-03', min: H(19, 4), dow: 0 }).map((r) => r.key), ['resume']);
+assert.deepEqual(rappelsDus(hebdo, {}, { date: '2027-01-03', min: H(18, 55), dow: 0 }), []);
+assert.deepEqual(rappelsDus(hebdo, { resume: '2027-01-03' }, { date: '2027-01-03', min: H(19, 9), dow: 0 }), []);
+assert.deepEqual(rappelsDus(hebdo, {}, { date: '2027-01-04', min: H(19, 4), dow: 1 }), []);
+assert.deepEqual(rappelsDus({ rem: {} }, {}, { date: '2027-01-03', min: H(19, 4), dow: 0 }), []);
+
 assert.deepEqual(maintenant('America/Toronto', new Date('2027-01-04T18:05:00Z')), { date: D, min: H(13, 5), dow: 1 });
 assert.deepEqual(maintenant('America/Toronto', new Date('2027-01-04T04:30:00Z')), { date: '2027-01-03', min: H(23, 30), dow: 0 });
 console.log('logique des rappels : tous les tests passent');
