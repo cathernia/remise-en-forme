@@ -1,5 +1,5 @@
-/* Garde l'app utilisable hors ligne. Réseau d'abord, copie locale en secours. */
-const CACHE = 'ref-v7';
+/* Garde l'app utilisable hors ligne. Réseau d'abord (en revalidant, pour pas rester pris sur une vieille version), copie locale en secours. */
+const CACHE = 'ref-v8';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: 'no-cache' }).then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy));
       return res;
