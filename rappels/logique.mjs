@@ -43,13 +43,19 @@ export function rappelsDus(profil, sent, now) {
     if (r.waterLog === 'times') (r.waterLogT || []).slice(0, 3).forEach((t, i) => add('eau-note-' + i, t, true, 'As-tu noté ton eau?', body));
   }
 
-  const habits = profil.habits || [], faites = day.habits || {};
+  // Habitudes « à faire » seulement (celles « à limiter » ont un compteur, pas de case à cocher).
+  // Une habitude visée quelques jours par semaine arrête de rappeler une fois son nombre atteint.
+  const faites = day.habits || {};
+  const lundi = new Date(now.date + 'T00:00:00Z'); lundi.setUTCDate(lundi.getUTCDate() - ((now.dow + 6) % 7));
+  const semaine = Array.from({ length: 7 }, (_, i) => { const d = new Date(lundi); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
+  const score = (h) => semaine.filter((d) => d <= now.date && (((profil.days || {})[d] || {}).habits || {})[h.id]).length;
+  const aFaire = (profil.habits || []).filter((h) => h.kind !== 'limit' && !faites[h.id] && score(h) < (h.perWeek || 7));
   if (r.habits) {
-    const reste = habits.filter((h) => !faites[h.id]).length;
+    const reste = aFaire.length;
     add('hab', r.habitsT, reste > 0, 'Tes habitudes', reste === 1 ? 'Il t\'en reste une à cocher aujourd\'hui.' : `Il t'en reste ${reste} à cocher aujourd'hui.`);
   }
-  for (const h of habits) {
-    if (h.remOn) add('h-' + h.id, h.remAt || '18:00', !faites[h.id], h.name, h.replaces ? `C'est l'heure. À la place de : ${h.replaces}.` : 'C\'est l\'heure. Coche-la quand c\'est fait.');
+  for (const h of aFaire) {
+    if (h.remOn) add('h-' + h.id, h.remAt || '18:00', true, h.name, h.replaces ? `C'est l'heure. À la place de : ${h.replaces}.` : 'C\'est l\'heure. Coche-la quand c\'est fait.');
   }
 
   if (r.weigh) {

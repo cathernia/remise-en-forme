@@ -28,6 +28,8 @@ const ICON = {
   trend: '<path d="M4 18l5-6 4 3 7-9M15 6h5v5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  minus: '<path d="M5 12h14"/>',
   left: '<path d="M15 5l-7 7 7 7"/>',
   right: '<path d="M9 5l7 7-7 7"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
@@ -48,7 +50,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
 const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'weights', 'calc', 'rem'];
-const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, watch: {} });
+const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
   try {
@@ -98,12 +100,30 @@ const ensureDay = (p, d) => (p.days[d] = p.days[d] || blankDay());
 const eaten = (day) => MEALS.reduce((t, [k]) => t + day.meals[k].reduce((a, it) => a + it.cal, 0), 0);
 const sortedW = (p) => [...p.weights].sort((a, b) => a.d.localeCompare(b.d));
 function lost(p) { const w = sortedW(p); return w.length > 1 ? w[0].w - w[w.length - 1].w : null; }
-function streak(p, id) {
-  let d = today(), n = 0;
-  if (!getDay(p, d).habits[id]) d = addDays(d, -1);
-  while (getDay(p, d).habits[id]) { n++; d = addDays(d, -1); }
+/* ---------- Habitudes : deux sortes ----------
+   « do »    : à faire, une case par jour, avec un nombre de jours visé par semaine (perWeek, 7 = tous les jours).
+   « limit » : à limiter, un compteur par jour avec un maximum (max).
+   Les deux peuvent avoir une durée (weeks, 0 = sans fin) à partir de leur date de départ (start). */
+const isLimit = (h) => h.kind === 'limit';
+const countOf = (p, h, d) => (getDay(p, d).counts || {})[h.id] || 0;
+const okDay = (p, h, d) => (isLimit(h) ? countOf(p, h, d) <= (h.max ?? 1) : !!getDay(p, d).habits[h.id]);
+const weekOf = (d) => { const mon = addDays(d, -((fromIso(d).getDay() + 6) % 7)); return Array.from({ length: 7 }, (_, i) => addDays(mon, i)); };
+const weekScore = (p, h, d) => weekOf(d).filter((x) => x <= today() && !!getDay(p, x).habits[h.id]).length;
+function streak(p, h) {
+  const t = today(), floor = h.start || '0000-00-00';
+  if (isLimit(h) && !h.start) return 0;
+  let d = t, n = 0;
+  if (!okDay(p, h, d)) { if (isLimit(h)) return 0; d = addDays(d, -1); } // dépasser aujourd'hui casse la série; pas encore coché, non
+  while (d >= floor && n < 3650 && okDay(p, h, d)) { n++; d = addDays(d, -1); }
   return n;
 }
+// Avancement d'une habitude à durée fixe : { day, total, over }
+function challenge(h) {
+  if (!h.weeks || !h.start) return null;
+  const day = Math.round((fromIso(today()) - fromIso(h.start)) / 86400000) + 1, total = h.weeks * 7;
+  return { day: Math.min(day, total), total, over: day > total };
+}
+const doneToday = (p, d) => p.habits.filter((h) => okDay(p, h, d)).length;
 
 /* ---------- Morceaux d'écran ---------- */
 function dateLabel(d) {
@@ -122,11 +142,17 @@ function dayNav() {
     <button class="icon" data-act="day" data-arg="1" aria-label="Jour suivant" ${ui.date >= today() ? 'disabled' : ''}>${svg('right')}</button></div>`;
 }
 function habitRow(p, h, d) {
-  const on = !!getDay(p, d).habits[h.id];
-  const st = streak(p, h.id);
+  if (isLimit(h)) {
+    const n = countOf(p, h, d), max = h.max ?? 1, over = n > max;
+    return `<div class="habit lim ${over ? 'over' : ''}"><span class="t">${esc(h.name)}</span>
+      <span class="chip ${over ? '' : 'lime'}" style="align-self:center">${n} / ${max}</span>
+      <button class="icon ghost" data-act="cnt" data-arg="${h.id}" data-d="${d}" data-n="-1" aria-label="Enlever un ${esc(h.name)}" ${n ? '' : 'disabled'}>${svg('minus', 18, 2.5)}</button>
+      <button class="icon blue" data-act="cnt" data-arg="${h.id}" data-d="${d}" data-n="1" aria-label="Ajouter un ${esc(h.name)}">${svg('plus', 20, 2.5)}</button></div>`;
+  }
+  const on = !!getDay(p, d).habits[h.id], per = h.perWeek || 7, st = streak(p, h), sc = weekScore(p, h, d);
+  const chip = per < 7 ? `<span class="chip ${sc >= per ? 'lime' : ''}" style="align-self:center">${sc} / ${per} cette sem.</span>` : st > 0 ? `<span class="chip">${st} j de suite</span>` : '';
   return `<button class="habit" data-act="hab" data-arg="${h.id}" data-d="${d}" aria-pressed="${on}">
-    <span class="tick ${on ? 'on' : ''}">${svg('tick', 14, 3.5)}</span><span class="t">${esc(h.name)}</span>
-    ${st > 0 ? `<span class="chip">${st} j de suite</span>` : ''}</button>`;
+    <span class="tick ${on ? 'on' : ''}">${svg('tick', 14, 3.5)}</span><span class="t">${esc(h.name)}</span>${chip}</button>`;
 }
 
 /* ---------- Accueil ---------- */
@@ -136,7 +162,7 @@ function viewHome() {
   const ratio = Math.max(0, Math.min(1, budget ? eat / budget : 0));
   const w = sortedW(p), cur = w.length ? w[w.length - 1].w : null, lo = lost(p);
   const pct = (lo !== null && p.targetW && w[0].w > p.targetW) ? Math.max(0, Math.min(100, (lo / (w[0].w - p.targetW)) * 100)) : 0;
-  const done = p.habits.filter((h) => day.habits[h.id]).length;
+  const done = doneToday(p, ui.date);
   const sl = day.watch.sleep;
   return head('Salut ' + p.name, cap(fromIso(today()).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }))) + (typeof syncBanner === 'function' ? syncBanner() : '') + dayNav() + `
   <section class="hero">
@@ -193,24 +219,41 @@ function viewFood() {
 
 /* ---------- Habitudes ---------- */
 function viewHabits() {
-  const p = P(), t = today(), dow = (fromIso(t).getDay() + 6) % 7, monday = addDays(t, -dow);
-  const best = p.habits.map((h) => ({ h, n: streak(p, h.id) })).sort((a, b) => b.n - a.n)[0];
+  const p = P(), t = today(), days = weekOf(t), dow = days.indexOf(t);
+  const best = p.habits.map((h) => ({ h, n: streak(p, h) })).sort((a, b) => b.n - a.n)[0];
   const names = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-  return head('Mes habitudes', 'Semaine du ' + fromIso(monday).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })) + `
+  const card = (h) => {
+    const lim = isLimit(h), max = h.max ?? 1, per = h.perWeek || 7, ch = challenge(h), st = streak(p, h);
+    const sc = lim ? days.filter((x) => x <= t && (!h.start || x >= h.start) && okDay(p, h, x)).length : weekScore(p, h, t);
+    const goal = lim ? 'Maximum ' + max + ' par jour' : per === 7 ? 'Tous les jours' : per + ' jours par semaine';
+    const chip = lim ? `<span class="chip ${countOf(p, h, t) > max ? '' : 'lime'}">${st} j sans dépasser</span>`
+      : `<span class="chip ${sc >= per ? 'lime' : ''}">${sc} / ${per === 7 ? dow + 1 : per} cette semaine</span>`;
+    return `<section class="card"><div class="row"><h2 style="font-family:inherit;font-size:16px;font-weight:600;min-width:0">${esc(h.name)}</h2>
+      <div class="row" style="gap:0"><button class="icon ghost" data-act="editHab" data-arg="${h.id}" aria-label="Modifier ${esc(h.name)}">${svg('pencil', 18)}</button>
+      <button class="icon ghost" data-act="delHab" data-arg="${h.id}" aria-label="Supprimer ${esc(h.name)}">${svg('x', 16)}</button></div></div>
+      <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px"><span class="mute">${goal}</span>${chip}</div>
+      ${h.replaces ? `<div class="swap"><s>${esc(h.replaces)}</s><span style="color:#C6F24E;display:flex">${svg('arrow', 18, 2.5)}</span><b>${esc(h.name)}</b></div>` : ''}
+      <div class="week">${days.map((x, i) => {
+        const fut = x > t, before = h.start && x < h.start, lab = esc(dateLabel(x));
+        if (lim) {
+          const n = countOf(p, h, x);
+          return `<button data-act="setCnt" data-arg="${h.id}" data-d="${x}" ${fut ? 'disabled' : ''} aria-label="${lab} : ${n}"><i class="num ${fut ? 'fut' : before && !n ? 'na' : n > max ? 'bad' : 'on'}">${fut || (before && !n) ? '' : n}</i>${names[i]}</button>`;
+        }
+        const on = !!getDay(p, x).habits[h.id];
+        return `<button data-act="hab" data-arg="${h.id}" data-d="${x}" ${fut ? 'disabled' : ''} aria-pressed="${on}" aria-label="${lab}"><i class="${fut ? 'fut' : on ? 'on' : before || per < 7 ? 'na' : ''}"></i>${names[i]}</button>`;
+      }).join('')}</div>
+      ${lim ? `<div class="row"><span style="font-weight:600">Aujourd'hui : ${countOf(p, h, t)} / ${max}</span><div class="row" style="gap:6px">
+        <button class="icon soft" data-act="cnt" data-arg="${h.id}" data-d="${t}" data-n="-1" aria-label="Enlever un" ${countOf(p, h, t) ? '' : 'disabled'}>${svg('minus', 18, 2.5)}</button>
+        <button class="btn dark" style="width:auto;padding:0 18px" data-act="cnt" data-arg="${h.id}" data-d="${t}" data-n="1">+ 1</button></div></div>` : ''}
+      ${ch ? (ch.over ? `<div class="done"><b>Défi de ${h.weeks} ${h.weeks > 1 ? 'semaines' : 'semaine'} terminé</b><span class="mute">Tu veux faire quoi avec cette habitude-là?</span>
+        <div class="acts"><button class="btn soft" data-act="keepHab" data-arg="${h.id}">La garder</button><button class="btn" data-act="editHab" data-arg="${h.id}">Modifier</button></div></div>`
+        : `<div><div class="row mute" style="margin-bottom:4px"><span>Jour ${ch.day} de ${ch.total}</span><span>${ch.total - ch.day ? 'Reste ' + (ch.total - ch.day) + ' j' : 'Dernier jour'}</span></div>
+        <div class="bar"><i style="width:${(ch.day / ch.total) * 100}%"></i></div></div>`) : ''}</section>`;
+  };
+  return head('Mes habitudes', 'Semaine du ' + fromIso(days[0]).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' })) + `
   ${best ? `<section class="card limecard"><div class="n">${best.n}</div><div style="flex:1"><div style="font-size:17px;font-weight:700">${best.n > 1 ? 'jours de suite' : 'jour de suite'}</div>
     <div style="font-size:13px;margin-top:2px">${best.n ? 'Ta meilleure série : ' + esc(best.h.name) + '.' : 'Coche une habitude aujourd\'hui pour partir ta série.'}</div></div>${svg('flame', 40)}</section>` : `<div class="card empty">Aucune habitude encore. Commence par une seule, facile à tenir.</div>`}
-  ${p.habits.map((h) => {
-    const days = names.map((n, i) => ({ n, d: addDays(monday, i) }));
-    const score = days.filter((x) => x.d <= t && getDay(p, x.d).habits[h.id]).length;
-    return `<section class="card"><div class="row"><h2 style="font-family:inherit;font-size:15px;font-weight:600">${esc(h.name)}</h2>
-      <div class="row" style="gap:4px"><span class="chip">${score} / ${dow + 1} cette semaine</span>
-      <button class="icon ghost" data-act="delHab" data-arg="${h.id}" aria-label="Supprimer ${esc(h.name)}">${svg('x', 16)}</button></div></div>
-      ${h.replaces ? `<div class="swap"><s>${esc(h.replaces)}</s><span style="color:#C6F24E;display:flex">${svg('arrow', 18, 2.5)}</span><b>${esc(h.name)}</b></div>` : ''}
-      <div class="week">${days.map((x) => {
-        const fut = x.d > t, on = !!getDay(p, x.d).habits[h.id];
-        return `<button data-act="hab" data-arg="${h.id}" data-d="${x.d}" ${fut ? 'disabled' : ''} aria-pressed="${on}" aria-label="${esc(dateLabel(x.d))}"><i class="${fut ? 'fut' : on ? 'on' : ''}"></i>${x.n}</button>`;
-      }).join('')}</div></section>`;
-  }).join('')}
+  ${p.habits.map(card).join('')}
   <button class="btn" data-act="addHab">+ Nouvelle habitude</button>`;
 }
 
@@ -333,7 +376,7 @@ function viewSet() {
   if (ui.sec === 'hab') return page('Habitudes', `<section class="card"><h2>Rappel du soir</h2>${sw('habits', r.habits, 'Me rappeler s\'il en reste à cocher')}
     ${r.habits ? time('habitsT', r.habitsT, 'Heure') : ''}</section>
     <section class="card"><h2>Rappel par habitude</h2><p class="mute">Une notification à l'heure où tu veux la faire. Pas de rappel si elle est déjà cochée.</p>
-    ${p.habits.length ? p.habits.map((h) => `<div class="habrem">${sw(h.id + '.remOn', h.remOn, esc(h.name), 'hab')}${h.remOn ? time(h.id + '.remAt', h.remAt || '18:00', 'Heure', 'hab') : ''}</div>`).join('') : `<div class="empty">Aucune habitude encore.</div>`}
+    ${p.habits.filter((h) => !isLimit(h)).length ? p.habits.filter((h) => !isLimit(h)).map((h) => `<div class="habrem">${sw(h.id + '.remOn', h.remOn, esc(h.name), 'hab')}${h.remOn ? time(h.id + '.remAt', h.remAt || '18:00', 'Heure', 'hab') : ''}</div>`).join('') : `<div class="empty">Aucune habitude à faire encore.</div>`}
     <button class="btn soft" data-act="addHab">+ Nouvelle habitude</button></section>${r.habits || p.habits.some((h) => h.remOn) ? hint : ''}`);
 
   if (ui.sec === 'notif') return page('Notifications', (typeof pushCard === 'function' ? pushCard() : `<div class="card empty">Les notifications sont pas disponibles.</div>`) +
@@ -364,7 +407,40 @@ function ask(title, fields, onOk, opts = {}) {
   };
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   dlg.querySelectorAll('[data-fav]').forEach((b) => { b.onclick = () => { opts.onFav(+b.dataset.fav); done(); }; });
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
+}
+
+/* ---------- Habitude : création pis modification ---------- */
+function habitDialog(h) {
+  const dlg = $('#dlg');
+  const WEEKS = [[0, 'Sans durée fixe'], [1, '1 semaine'], [2, '2 semaines'], [3, '3 semaines'], [4, '4 semaines'], [6, '6 semaines'], [8, '8 semaines'], [12, '12 semaines']];
+  const fields = (kind) => {
+    const f = [{ key: 'name', label: kind === 'limit' ? 'Ce que je veux limiter' : 'Ce que je veux faire', ph: kind === 'limit' ? 'ex. Pepsi' : 'ex. Marche de 30 min', value: h ? h.name : '' }];
+    if (kind === 'limit') f.push({ key: 'max', label: 'Maximum par jour', type: 'select', value: h ? (h.max ?? 1) : 1, options: [0, 1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, n === 0 ? 'Aucun (0)' : String(n)]) });
+    else {
+      f.push({ key: 'per', label: 'Combien de jours par semaine', type: 'select', value: h ? (h.perWeek || 7) : 7, options: [[7, 'Tous les jours'], [6, '6 jours'], [5, '5 jours'], [4, '4 jours'], [3, '3 jours'], [2, '2 jours'], [1, '1 jour']] });
+      f.push({ key: 'rep', label: 'À la place de (optionnel)', ph: 'ex. Liqueur au souper', value: h ? (h.replaces || '') : '' });
+    }
+    f.push({ key: 'weeks', label: 'Pendant combien de temps', type: 'select', value: h ? (h.weeks || 0) : 0, options: WEEKS });
+    if (h && h.weeks) f.push({ key: 'restart', label: 'Repartir la durée à aujourd\'hui', type: 'check', value: !!(challenge(h) && challenge(h).over) });
+    return f;
+  };
+  const step2 = (kind) => ask(h ? 'Modifier l\'habitude' : kind === 'limit' ? 'Habitude à limiter' : 'Habitude à faire', fields(kind), (v) => {
+    if (!v.name) return false;
+    const t = h || { id: uid(), kind, start: today() }, hadWeeks = !!(h && h.weeks);
+    t.name = v.name; t.weeks = +v.weeks || 0;
+    if (kind === 'limit') t.max = +v.max; else { t.perWeek = +v.per || 7; t.replaces = v.rep || ''; }
+    if (!t.start || v.restart || (t.weeks && !hadWeeks)) t.start = today();
+    if (!h) P().habits.push(t);
+  }, { ok: h ? 'Enregistrer' : 'Ajouter', note: kind === 'limit' ? 'Tu tapes « + 1 » chaque fois que t\'en prends un. La journée est réussie si tu dépasses pas ton maximum.' : 'La semaine est réussie quand t\'atteins ton nombre de jours.' });
+  if (h) { step2(isLimit(h) ? 'limit' : 'do'); return; }
+  dlg.innerHTML = `<form method="dialog"><h2>Nouvelle habitude</h2><p class="mute">C'est quel genre?</p>
+    <button type="button" class="kind" data-k="do"><b>À faire</b><span>Une case à cocher. Ex. marcher 30 min, manger des légumes au souper.</span></button>
+    <button type="button" class="kind" data-k="limit"><b>À limiter</b><span>Un compteur avec un maximum par jour. Ex. pas plus qu'un Pepsi.</span></button>
+    <button type="button" class="btn soft" data-close>Annuler</button></form>`;
+  dlg.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => step2(b.dataset.k); });
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  if (!dlg.open) dlg.showModal();
 }
 
 /* ---------- Actions ---------- */
@@ -403,13 +479,18 @@ const ACT = {
     return false;
   },
   delFood: (a) => { ensureDay(P(), ui.date).meals[a.arg].splice(+a.i, 1); },
-  addHab: () => {
-    ask('Nouvelle habitude', [
-      { key: 'name', label: 'Ce que je veux faire', ph: 'ex. Marche de 30 min' },
-      { key: 'rep', label: 'À la place de (optionnel)', ph: 'ex. Liqueur au souper' }
-    ], (v) => { if (!v.name) return false; P().habits.push({ id: uid(), name: v.name, replaces: v.rep || '' }); }, { ok: 'Ajouter' });
+  cnt: (a) => { const d = ensureDay(P(), a.d); d.counts = d.counts || {}; d.counts[a.arg] = Math.max(0, Math.min(99, (d.counts[a.arg] || 0) + +a.n)); },
+  setCnt: (a) => {
+    const p = P(), h = p.habits.find((x) => x.id === a.arg);
+    ask(h.name + ' — ' + dateLabel(a.d).toLowerCase(), [{ key: 'n', label: 'Combien ce jour-là?', type: 'num', value: countOf(p, h, a.d) }], (v) => {
+      const n = num(v.n); if (n === null || n < 0 || n > 99) return false;
+      const d = ensureDay(p, a.d); d.counts = d.counts || {}; d.counts[h.id] = Math.round(n);
+    });
     return false;
   },
+  addHab: () => { habitDialog(null); return false; },
+  editHab: (a) => { habitDialog(P().habits.find((x) => x.id === a.arg)); return false; },
+  keepHab: (a) => { const h = P().habits.find((x) => x.id === a.arg); if (h) h.weeks = 0; },
   delHab: (a) => {
     const p = P(), h = p.habits.find((x) => x.id === a.arg);
     ask('Supprimer « ' + h.name + ' » ?', [], () => { p.habits = p.habits.filter((x) => x.id !== a.arg); }, { ok: 'Supprimer', danger: true, note: 'L\'historique de cette habitude ne sera plus affiché.' });

@@ -155,3 +155,15 @@ label.switch input:checked::after { transform: translateX(20px); }
 .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cam i { position: absolute; left: 10%; right: 10%; top: 35%; bottom: 35%; border: 3px solid var(--lime); border-radius: 12px; }
 dialog { overflow-y: auto; }
+.habit.lim { cursor: default; }
+.habit.lim.over { background: var(--peach); }
+.habit.lim .icon { width: 40px; height: 40px; }
+.week i.na { background: var(--line); }
+.week i.num { display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 700; font-size: 14px; color: #fff; }
+.week i.num.bad { background: var(--orange); color: var(--ink); }
+.week i.num.na, .week i.num.fut { color: transparent; }
+.kind { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border-radius: 16px; border: 2px solid var(--line); min-height: 44px; }
+.kind b { font-size: 17px; }
+.kind span { font-size: 13px; color: var(--mute); }
+.done { display: flex; flex-direction: column; gap: 8px; background: var(--lime); border-radius: 14px; padding: 12px; }
+.done .mute { color: var(--ink); }

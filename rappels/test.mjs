@@ -55,6 +55,17 @@ assert.equal(dus(hab, {}, H(18, 35))[0].title, 'Eau pétillante');
 assert.equal(dus(hab, {}, H(18, 35))[0].body, "C'est l'heure. À la place de : Liqueur au souper.");
 assert.deepEqual(k(hab, { 'h-b': D }, H(18, 40)), []);
 
+// Habitudes à limiter pis habitudes visées quelques jours par semaine
+const mix = { habits: [{ id: 'p', name: 'Pepsi', kind: 'limit', max: 1, remOn: true, remAt: '18:00' }, { id: 'm', name: 'Marche', perWeek: 2, remOn: true, remAt: '18:00' }],
+  days: { '2027-01-04': { habits: { m: true } }, '2027-01-05': { habits: { m: true } }, '2027-01-06': {} }, rem: { habits: true } };
+const mer = (p, min) => rappelsDus(p, {}, { date: '2027-01-06', min, dow: 3 }).map((r) => r.key);
+assert.deepEqual(mer(mix, H(20, 40)), []);                                       // 2 jours sur 2 atteints lundi-mardi : plus de rappel mercredi; Pepsi jamais rappelé
+assert.deepEqual(mer(mix, H(18, 10)), []);
+const mix3 = { ...mix, habits: [mix.habits[0], { ...mix.habits[1], perWeek: 3 }] };                // visé 3 jours : il en manque un
+assert.deepEqual(mer(mix3, H(18, 10)), ['h-m']);
+assert.deepEqual(mer(mix3, H(20, 40)), ['hab']);
+assert.deepEqual(rappelsDus({ ...mix, days: {} }, {}, { date: '2027-01-03', min: H(18, 10), dow: 0 }).map((r) => r.key), ['h-m']); // dimanche : la semaine va du lundi 28 au dimanche 3
+
 assert.deepEqual(maintenant('America/Toronto', new Date('2027-01-04T18:05:00Z')), { date: D, min: H(13, 5), dow: 1 });
 assert.deepEqual(maintenant('America/Toronto', new Date('2027-01-04T04:30:00Z')), { date: '2027-01-03', min: H(23, 30), dow: 0 });
 console.log('logique des rappels : tous les tests passent');
