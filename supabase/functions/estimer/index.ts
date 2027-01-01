@@ -1,4 +1,4 @@
-// Fonction « estimer » : photo ou description d'un repas -> aliments et calories (Gemini, palier gratuit).
+// Fonction de l'app : estimation des calories d'un repas (photo ou description) pis coach (Gemini, palier gratuit).
 // Secret requis dans Supabase : GEMINI_API_KEY.
 const URL_SB = 'https://ofxlalitkdbkwoyspzbk.supabase.co';
 const CLE_PUB = 'sb_publishable_shk0WlA6XebTPGESEkJQ5A_YWUdOY-c';
@@ -17,6 +17,23 @@ const CONSIGNE = [
   'Au plus 8 aliments. Regroupe ce qui va ensemble (un sandwich = un aliment).',
   'note : une phrase courte sur la plus grosse incertitude.',
   'Si ce n\'est pas de la nourriture : items vide, pis note explique pourquoi.',
+].join('\n');
+
+const COACH = [
+  'Tu es le coach d\'une app de remise en forme utilisée par un couple au Québec.',
+  'Tu tutoies, en français québécois familier mais clair. Ton encourageant, franc, jamais moralisateur.',
+  'Réponses courtes : 120 mots au plus, sauf si on te demande une liste ou une recette.',
+  'Texte simple seulement : pas de markdown, pas d\'astérisques. Pour une liste, une ligne par élément qui commence par un tiret.',
+  'Sers-toi des données fournies (calories restantes, repas du jour, habitudes, poids, défi à deux).',
+  'Pour une idée de repas : 2 ou 3 options concrètes, avec les calories approximatives de chacune,',
+  'qui entrent dans les calories restantes. Des aliments faciles à trouver à l\'épicerie au Québec.',
+  'Pour une idée de défi : réaliste, mesurable, d\'une durée de 1 à 4 semaines, faisable à deux.',
+  'Vise des petits changements graduels. Jamais de régime extrême, de jeûne prolongé ni de suppléments.',
+  'Ne propose jamais de manger sous 1500 cal par jour pour un homme ou 1200 pour une femme.',
+  'Tu n\'es pas un professionnel de la santé : pour une douleur, un malaise, un médicament ou une maladie,',
+  'dis-le simplement pis suggère d\'en parler à un médecin, un pharmacien ou une nutritionniste.',
+  'Si la question n\'a aucun rapport avec l\'alimentation, l\'activité, les habitudes ou la motivation,',
+  'ramène gentiment la conversation là-dessus.',
 ].join('\n');
 
 function rep(corps, statut = 200) {
@@ -44,6 +61,56 @@ function appel(adresse, options, ms) {
   });
 }
 
+// Essaie chaque modèle jusqu'à ce qu'un réponde. « lire » transforme le texte reçu en réponse.
+async function demander(cle, demande, debut, lire) {
+  let dernier = '';
+  for (const modele of MODELES) {
+    if (Date.now() - debut > 40000) { dernier = 'trop long'; break; }
+    const adresse = 'https://generativelanguage.googleapis.com/v1beta/models/' + modele + ':generateContent';
+    const entG = { 'x-goog-api-key': cle, 'Content-Type': 'application/json' };
+    const r = await appel(adresse, { method: 'POST', headers: entG, body: demande }, 20000);
+    console.log(modele, r ? r.status : 'aucune réponse');
+    if (!r) { dernier = 'Google répond pas'; continue; }
+    if (!r.ok) {
+      dernier = String(r.status);
+      const detail = await r.text().catch(() => '');
+      if (r.status !== 429 && /API key|API_KEY/i.test(detail)) {
+        return { erreur: 'La clé Gemini est refusée par Google. Vérifie-la dans Supabase.' };
+      }
+      continue;
+    }
+    try {
+      const j = await r.json();
+      const c = j.candidates && j.candidates[0];
+      const morceaux = c && c.content && c.content.parts;
+      const sortie = (morceaux || []).map((p) => p.text || '').join('');
+      return { ...lire(sortie), modele };
+    } catch (_e) { dernier = 'réponse illisible'; }
+  }
+  if (dernier === '429') return { erreur: 'La limite gratuite de Google est atteinte. Réessaie plus tard.' };
+  return { erreur: 'Ça a pas marché (' + dernier + '). Réessaie dans une minute.' };
+}
+
+// Le coach : une conversation, avec les données du jour comme contexte.
+function lireCoach(texte) {
+  const reply = String(texte || '').replace(/\*\*/g, '').trim().slice(0, 3000);
+  if (!reply) throw new Error('vide');
+  return { reply };
+}
+function demandeCoach(corps) {
+  const liste = Array.isArray(corps.messages) ? corps.messages.slice(-12) : [];
+  const contents = liste.map((m) => ({
+    role: m && m.role === 'coach' ? 'model' : 'user',
+    parts: [{ text: String((m && m.text) || '').slice(0, 1500) }],
+  })).filter((m) => m.parts[0].text.trim());
+  while (contents.length && contents[0].role !== 'user') contents.shift();
+  if (!contents.length || contents[contents.length - 1].role !== 'user') return null;
+  const ctx = String(corps.ctx || '').slice(0, 3000);
+  const systeme = COACH + (ctx ? '\n\nDonnées de la personne :\n' + ctx : '');
+  const config = { temperature: 0.7, maxOutputTokens: 1200 };
+  return JSON.stringify({ system_instruction: { parts: [{ text: systeme }] }, contents, generationConfig: config });
+}
+
 async function traiter(req) {
   const debut = Date.now();
   console.log('demande', req.method);
@@ -62,7 +129,13 @@ async function traiter(req) {
 
   let corps;
   try { corps = await req.json(); } catch (_e) { return rep({ erreur: 'Demande illisible.' }, 400); }
-  console.log('demande lue');
+  console.log('demande lue', corps.coach ? 'coach' : 'estimation');
+  if (corps.coach) {
+    const dc = demandeCoach(corps);
+    if (!dc) return rep({ erreur: 'Écris une question au coach.' }, 400);
+    const rc = await demander(cle, dc, debut, lireCoach);
+    return rc.erreur ? rep({ erreur: rc.erreur }, 502) : rep(rc);
+  }
   const image = typeof corps.image === 'string' ? corps.image : '';
   const texte = String(corps.text || '').trim().slice(0, 500);
   if (!image && !texte) return rep({ erreur: 'Envoie une photo ou une description.' }, 400);
@@ -75,31 +148,8 @@ async function traiter(req) {
   const config = { responseMimeType: 'application/json', temperature: 0.2 };
   const demande = JSON.stringify({ contents: [{ parts }], generationConfig: config });
 
-  let dernier = '';
-  for (const modele of MODELES) {
-    if (Date.now() - debut > 40000) { dernier = 'trop long'; break; }
-    const adresse = 'https://generativelanguage.googleapis.com/v1beta/models/' + modele + ':generateContent';
-    const options = { method: 'POST', headers: { 'x-goog-api-key': cle, 'Content-Type': 'application/json' }, body: demande };
-    const r = await appel(adresse, options, 20000);
-    console.log(modele, r ? r.status : 'aucune réponse');
-    if (!r) { dernier = 'Google répond pas'; continue; }
-    if (!r.ok) { // modèle retiré, quota atteint ou surcharge : on essaie le suivant
-      dernier = String(r.status);
-      const detail = await r.text().catch(() => '');
-      if (r.status !== 429 && /API key|API_KEY/i.test(detail)) {
-        return rep({ erreur: 'La clé Gemini est refusée par Google. Vérifie-la dans Supabase.' }, 502);
-      }
-      continue;
-    }
-    try {
-      const j = await r.json();
-      const morceaux = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
-      const sortie = (morceaux || []).map((p) => p.text || '').join('');
-      return rep({ ...nettoyer(sortie), modele });
-    } catch (_e) { dernier = 'réponse illisible'; }
-  }
-  if (dernier === '429') return rep({ erreur: 'La limite gratuite de Google est atteinte. Réessaie plus tard.' }, 502);
-  return rep({ erreur: 'L\'estimation a pas marché (' + dernier + '). Réessaie, ou entre le repas à la main.' }, 502);
+  const r = await demander(cle, demande, debut, nettoyer);
+  return r.erreur ? rep({ erreur: r.erreur }, 502) : rep(r);
 }
 
 Deno.serve(traiter);

@@ -668,7 +668,10 @@ const VIEWS = { home: viewHome, food: viewFood, habits: viewHabits, weight: view
 const TABS = [['home', 'Accueil', 'home'], ['food', 'Repas', 'food'], ['habits', 'Habitudes', 'check'], ['weight', 'Poids', 'trend']];
 function render() {
   if (ui.date > today()) ui.date = today();
+  const old = document.activeElement, typing = old && old.id === 'co-in' ? old.selectionStart : null; // on garde le curseur si on écrivait au coach
   $('#app').innerHTML = ui.set ? viewSet() : VIEWS[ui.tab]();
+  const box = typing !== null && $('#co-in');
+  if (box && !box.disabled) { box.focus(); box.setSelectionRange(typing, typing); }
   $('#tabs').innerHTML = TABS.map(([k, label, ic]) => `<button data-act="tab" data-arg="${k}" ${!ui.set && ui.tab === k ? 'aria-current="page"' : ''}>${svg(ic, 24)}${label}</button>`).join('');
 }
 render();
