@@ -29,6 +29,11 @@ function coachCtx() {
     if (isLimit(h)) L.push('Habitude à limiter : ' + h.name + ' (max ' + (h.max ?? 1) + ' par jour, aujourd\'hui ' + countOf(p, h, t) + ')');
     else L.push('Habitude : ' + h.name + ' (' + weekScore(p, h, t) + ' fois cette semaine, visé ' + (h.perWeek || 7) + ')');
   });
+  const g = p.gouts || {};
+  if (g.allergies) L.push('ALLERGIES OU INTOLÉRANCES, à respecter absolument : ' + g.allergies + '. Ne propose jamais ces aliments, ni un plat ou un produit qui en contient d\'habitude. Dans le doute, choisis autre chose.');
+  if (g.regime) L.push('Façon de manger : ' + g.regime);
+  if (g.aimePas) L.push('Aime pas (à éviter dans les suggestions) : ' + g.aimePas);
+  if (g.aime) L.push('Aime : ' + g.aime);
   const ds = typeof duoState === 'function' ? duoState() : null, other = S.profiles[S.who === 'jo' ? 'lori' : 'jo'].name;
   L.push('Partenaire : ' + other);
   if (ds && !ds.over) L.push('Défi à deux en cours : ' + ds.d.name + ' (' + ds.total + ' sur ' + ds.d.target + ')');
@@ -44,6 +49,7 @@ function viewCoach() {
     <div class="ideas">${CO_IDEAS.map(([l], i) => `<button data-act="coIdea" data-arg="${i}" ${CO.busy ? 'disabled' : ''}>${l}</button>`).join('')}</div>
     <div class="cobar"><textarea id="co-in" rows="2" maxlength="600" placeholder="Écris ta question…" aria-label="Ta question au coach">${esc(CO.draft)}</textarea>
       <button class="icon blue" data-act="coSend" aria-label="Envoyer" ${CO.busy ? 'disabled' : ''}>${svg('arrow', 20)}</button></div>
+    <p class="mute" style="font-size:12px">${(p.gouts || {}).allergies ? 'Le coach évite : ' + esc(p.gouts.allergies) + '. Vérifie quand même les ingrédients. ' : ''}<button data-act="sec" data-arg="gouts" style="text-decoration:underline;color:inherit">Mes goûts et allergies</button></p>
     <p class="mute" style="font-size:12px">Réponses d'une IA de Google, à partir de tes données du jour : des idées, pas un avis médical.${msgs.length ? ' <button data-act="coClear" style="text-decoration:underline;color:inherit">Effacer la conversation</button>' : ''}</p>`
     : `<section class="card"><b>Le coach a besoin de la synchro</b><span class="mute">Connecte-toi à la synchro dans les réglages pour parler au coach.</span>
       <button class="btn" data-act="sec" data-arg="sync">Ouvrir la synchro</button></section>`);

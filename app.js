@@ -49,7 +49,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
@@ -336,6 +336,7 @@ function viewSet() {
       ['obj', 'target', '#FF6A1F', '#10162F', 'Objectifs et pesée', nf(p.goalCal) + ' cal par jour' + (p.targetW ? ' · visé ' + wf(p.targetW) + ' lb' : '')],
       ['eau', 'drop', '#19C2D6', '#10162F', 'Eau', waterGoal(p) + ' verres par jour' + (r.water ? ' · rappel ' + every : '')],
       ['alim', 'food', '#FFE3D3', '#8A2E00', 'Alimentation', (r.meals ? 'Rappels de repas actifs' : 'Rappels de repas éteints') + ' · ' + p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori')],
+      ['gouts', 'star', '#C6F24E', '#10162F', 'Goûts et allergies', goutsSub(p)],
       ['hab', 'check', '#E4E8F2', '#10162F', 'Habitudes', nHab ? nHab + (nHab > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
       ['notif', 'bell', '#10162F', '#fff', 'Notifications sur ce cell', !pu || !pu.ok ? 'Pas disponibles ici' : notifOn ? 'Activées pour ' + p.name : pu.sub ? 'Activées pour ' + S.profiles[pu.cle].name : 'Pas activées'],
       ['sync', 'sync', '#2B3FE0', '#fff', 'Synchronisation', !sy || !sy.ready ? 'Pas configurée' : sy.user ? 'Connecté' : 'Pas connecté sur ce cell'],
@@ -400,6 +401,19 @@ function viewSet() {
     ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)} cal</b>
       <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<div class="empty">Aucun favori encore.</div>`}
     <button class="btn" data-act="addFav">+ Ajouter un favori</button></section>`);
+
+  if (ui.sec === 'gouts') {
+    const g = p.gouts || {}, box = (k, label, ph) => `<label class="field">${label}<textarea data-g="${k}" rows="2" maxlength="300" placeholder="${ph}">${esc(g[k] || '')}</textarea></label>`;
+    return page('Goûts et allergies', `<section class="card"><h2>Allergies et intolérances</h2>
+      <p class="mute">Le coach proposera jamais ces aliments-là. Sépare-les par des virgules.</p>
+      ${box('allergies', 'À éviter absolument', 'Ex. : arachides, fruits de mer, lactose')}
+      <p class="note">Le coach est une IA : il peut se tromper sur ce qu'un plat contient. Pour une allergie, vérifie toujours les étiquettes pis les ingrédients toi-même.</p></section>
+    <section class="card"><h2>Mes goûts</h2><p class="mute">Pour que les idées de repas te ressemblent.</p>
+      ${box('aimePas', 'J\'aime pas', 'Ex. : champignons, poisson, coriandre')}
+      ${box('aime', 'J\'aime', 'Ex. : poulet, pâtes, mets mexicains')}
+      ${box('regime', 'Ma façon de manger (au besoin)', 'Ex. : végétarien, sans porc, peu de sucre')}
+      <button class="btn" data-act="goutsOk">Enregistrer</button></section>`);
+  }
 
   if (ui.sec === 'hab') return page('Habitudes', `<section class="card"><h2>Rappel du soir</h2>${sw('habits', r.habits, 'Me rappeler s\'il en reste à cocher')}
     ${r.habits ? time('habitsT', r.habitsT, 'Heure') : ''}</section>
@@ -473,6 +487,15 @@ function habitDialog(h) {
   if (!dlg.open) dlg.showModal();
 }
 
+/* Goûts et allergies : quatre petits textes par personne, lus par le coach. */
+const G_KEYS = ['allergies', 'aimePas', 'aime', 'regime'];
+const cleanG = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+function goutsSub(p) {
+  const g = p.gouts || {}, n = G_KEYS.filter((k) => k !== 'allergies' && g[k]).length;
+  if (g.allergies) return 'À éviter : ' + g.allergies;
+  return n ? 'Goûts notés, aucune allergie' : 'Rien de noté encore';
+}
+
 /* ---------- Actions ---------- */
 const ACT = {
   who: (a) => { S.who = a.arg; },
@@ -480,6 +503,10 @@ const ACT = {
   set: () => { ui.set = true; ui.sec = null; window.scrollTo(0, 0); },
   sec: (a) => { ui.set = true; ui.sec = a.arg || null; window.scrollTo(0, 0); },
   back: () => { ui.set = false; ui.sec = null; },
+  goutsOk: () => {
+    const g = {}; G_KEYS.forEach((k) => { const el = document.querySelector('[data-g=' + k + ']'); if (el) g[k] = cleanG(el.value); });
+    P().gouts = g; ui.sec = null; window.scrollTo(0, 0);
+  },
   day: (a) => { const d = addDays(ui.date, +a.arg); if (d <= today()) ui.date = d; },
   water: (a) => { const d = ensureDay(P(), ui.date); d.water = Math.max(0, Math.min(20, d.water + +a.arg)); },
   hab: (a) => { const d = ensureDay(P(), a.d); if (d.habits[a.arg]) delete d.habits[a.arg]; else d.habits[a.arg] = true; },
@@ -646,6 +673,8 @@ document.addEventListener('change', (e) => {
     const [id, k] = d.hab.split('.'), h = p.habits.find((x) => x.id === id);
     if (!h) return;
     h[k] = v; if (k === 'remOn' && v && !h.remAt) h.remAt = '18:00';
+  } else if (d.g && G_KEYS.includes(d.g)) {
+    p.gouts = { ...(p.gouts || {}), [d.g]: cleanG(v) };
   } else if (d.p === 'waterGoal') {
     p.waterGoal = Math.max(1, Math.min(20, +v || 8));
   } else return;
