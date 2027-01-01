@@ -1,6 +1,7 @@
 using Toybox.ActivityMonitor;
 using Toybox.Application;
 using Toybox.Graphics;
+using Toybox.Lang;
 using Toybox.WatchUi;
 
 // L'écran de l'app : juste pour voir si le dernier envoi a marché.
@@ -24,23 +25,30 @@ class RefView extends WatchUi.View {
         var ligne1 = "En attente du 1er envoi";
         var ligne2 = "Garde le cell proche";
         var couleur = Graphics.COLOR_LT_GRAY;
-        var d = Application.Storage.getValue("dernier");
-        if (d != null) {
+        var brut = Application.Storage.getValue("dernier");
+        if (brut != null && brut instanceof Lang.Dictionary) {
+            var d = brut as Lang.Dictionary;
+            var code = 0;
+            var envoyes = 0;
+            var heure = "";
+            if (d["code"] != null) { code = d["code"] as Lang.Number; }
+            if (d["pas"] != null) { envoyes = d["pas"] as Lang.Number; }
+            if (d["heure"] != null) { heure = d["heure"] as Lang.String; }
             if (d["ok"] == true) {
-                ligne1 = "Envoyé à " + d["heure"];
-                ligne2 = d["pas"].toString() + " pas";
+                ligne1 = "Envoyé à " + heure;
+                ligne2 = envoyes.toString() + " pas";
                 couleur = Graphics.COLOR_GREEN;
-            } else if (d["code"] == 200) {
+            } else if (code == 200) {
                 ligne1 = "Code refusé";
                 ligne2 = "Vérifie Config.mc";
                 couleur = Graphics.COLOR_ORANGE;
-            } else if (d["code"] < 0) {
-                ligne1 = "Cell pas joint (" + d["code"].toString() + ")";
-                ligne2 = "Essai à " + d["heure"];
+            } else if (code < 0) {
+                ligne1 = "Cell pas joint (" + code.toString() + ")";
+                ligne2 = "Essai à " + heure;
                 couleur = Graphics.COLOR_ORANGE;
             } else {
-                ligne1 = "Erreur " + d["code"].toString();
-                ligne2 = "Essai à " + d["heure"];
+                ligne1 = "Erreur " + code.toString();
+                ligne2 = "Essai à " + heure;
                 couleur = Graphics.COLOR_RED;
             }
         }

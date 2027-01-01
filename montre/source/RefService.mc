@@ -47,9 +47,12 @@ class RefService extends System.ServiceDelegate {
     }
 
     // Réponse du service : 200 avec ok = vrai quand c'est enregistré.
-    function recu(code, data) {
+    function recu(code as Lang.Number, data as Lang.Dictionary or Lang.String or Null) as Void {
         var ok = false;
-        if (code == 200 && data != null && data instanceof Lang.Dictionary && data["ok"] == true) { ok = true; }
+        if (code == 200 && data != null && data instanceof Lang.Dictionary) {
+            var rep = data as Lang.Dictionary;
+            if (rep["ok"] == true) { ok = true; }
+        }
         Background.exit({ "code" => code, "ok" => ok, "pas" => pas, "heure" => heure });
     }
 }
