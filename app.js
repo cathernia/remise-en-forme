@@ -31,7 +31,13 @@ const ICON = {
   watch: '<circle cx="12" cy="12" r="6"/><path d="M12 10v2l1 1M9 6.5 9.5 3h5l.5 3.5M9 17.5l.5 3.5h5l.5-3.5"/>',
   flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
   tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>',
+  sync: '<path d="M20 6v5h-5M4 18v-5h5"/><path d="M6.5 9A7 7 0 0 1 19 11M17.5 15A7 7 0 0 1 5 13"/>',
+  save: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
 };
 const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -48,7 +54,7 @@ function load() {
   return { who: 'jo', profiles: { jo: newProfile('Jo'), lori: newProfile('Lori') } };
 }
 let S = load();
-const ui = { tab: 'home', date: today(), set: false };
+const ui = { tab: 'home', date: today(), set: false, sec: null };
 
 /* Horodatage des changements : sert à la synchro pour savoir quelle version est la plus récente. */
 const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((r, x) => { r[x] = v[x]; return r; }, {}) : v);
@@ -145,7 +151,7 @@ function viewHome() {
       <div class="big">${wf(cur)} <small>lb</small></div>
       ${lo !== null ? `<div class="chip lime">${signed(lo)} lb depuis le départ</div>` : ''}
       <div style="margin-top:auto;display:flex;flex-direction:column;gap:5px">
-        ${p.targetW ? `<div class="bar"><i style="width:${pct}%;background:#FF6A1F"></i></div><div class="mute">Objectif ${wf(p.targetW)} lb</div>` : `<button class="mute" style="text-align:left;text-decoration:underline;min-height:44px" data-act="set">Fixer un objectif</button>`}</div>`}
+        ${p.targetW ? `<div class="bar"><i style="width:${pct}%;background:#FF6A1F"></i></div><div class="mute">Objectif ${wf(p.targetW)} lb</div>` : `<button class="mute" style="text-align:left;text-decoration:underline;min-height:44px" data-act="sec" data-arg="obj">Fixer un objectif</button>`}</div>`}
     </section>
   </div>
   <section class="card"><div class="row"><div class="row" style="gap:8px;font-weight:700;color:#2B3FE0">${svg('watch', 18)}<span style="color:#10162F">Montre Garmin</span></div>
@@ -230,7 +236,7 @@ function viewWeight() {
     <div class="three" style="gap:12px"><div class="stat"><span>Départ</span><b>${wf(start)}</b></div><div class="stat blue"><span>Actuel</span><b>${wf(cur)}</b></div>
       <div class="stat orange"><span>Objectif</span><b>${tg ? wf(tg) : '—'}</b></div></div>
     ${total ? `<section class="card"><div class="row" style="font-size:14px"><b>${cur <= tg ? 'Objectif atteint' : Math.round(Math.max(0, lo / total) * 100) + ' % du chemin fait'}</b><span class="mute">${cur <= tg ? '' : 'Reste ' + wf(cur - tg) + ' lb'}</span></div>
-      <div class="bar" style="height:12px"><i style="width:${Math.max(0, Math.min(100, (lo / total) * 100))}%"></i></div></section>` : `<button class="btn soft" data-act="set">Fixer mon poids visé</button>`}
+      <div class="bar" style="height:12px"><i style="width:${Math.max(0, Math.min(100, (lo / total) * 100))}%"></i></div></section>` : `<button class="btn soft" data-act="sec" data-arg="obj">Fixer mon poids visé</button>`}
     <h2 style="font-size:15px">Paliers</h2>
     <div class="badges">${shown.map((s) => `<div class="badge ${lo >= s ? 'on' : ''}"><b>−${s} lb</b><span>${lo >= s ? 'Atteint' : 'À venir'}</span></div>`).join('')}
       ${tg ? `<div class="badge ${cur <= tg ? 'on' : ''}"><b>${wf(tg)}</b><span>Objectif</span></div>` : ''}</div>
@@ -245,21 +251,44 @@ function viewWeight() {
 /* ---------- Réglages ---------- */
 function viewSet() {
   const p = P();
-  return `<div class="head"><div class="ttl"><small>Profil de ${esc(p.name)}</small><h1>Réglages</h1></div><button class="btn soft" style="width:auto" data-act="back">Retour</button></div>
-  <section class="card"><label>Nom affiché<input type="text" id="s-name" value="${esc(p.name)}" maxlength="14"></label>
-    <label>Objectif de calories par jour<input type="text" inputmode="numeric" id="s-cal" value="${p.goalCal}"></label>
+  const back = (label) => `<button class="btn soft" style="width:auto;display:flex;align-items:center;gap:4px;padding:0 14px 0 8px" data-act="${ui.sec ? 'sec' : 'back'}" data-arg="">${svg('left', 18)}${label}</button>`;
+  if (!ui.sec) {
+    const r = typeof remOf === 'function' ? remOf(p) : {};
+    const nRem = ['meals', 'water', 'habits', 'weigh'].filter((k) => r[k]).length;
+    const sy = typeof SY === 'undefined' ? null : SY;
+    const rows = [
+      ['profil', 'user', '#2B3FE0', '#fff', 'Profil', p.name],
+      ['obj', 'target', '#FF6A1F', '#10162F', 'Objectifs et calories', nf(p.goalCal) + ' cal par jour' + (p.targetW ? ' · poids visé ' + wf(p.targetW) + ' lb' : '')],
+      ['rappels', 'bell', '#C6F24E', '#10162F', 'Rappels', nRem ? nRem + (nRem > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
+      ['favs', 'star', '#19C2D6', '#10162F', 'Aliments favoris', p.favs.length ? p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori') : 'Aucun favori encore'],
+      ['sync', 'sync', '#10162F', '#fff', 'Synchronisation', !sy || !sy.ready ? 'Pas configurée' : sy.user ? 'Connecté' : 'Pas connecté sur ce cell'],
+      ['save', 'save', '#FFE3D3', '#8A2E00', 'Sauvegarde', 'Exporter ou importer une copie']
+    ];
+    return `<div class="head"><div class="ttl"><small>Profil de ${esc(p.name)}</small><h1>Réglages</h1></div>${back('Retour')}</div>
+    <section class="card menu">${rows.map(([k, ic, bg, fg, title, sub]) => `<button data-act="sec" data-arg="${k}">
+      <span class="tile" style="background:${bg};color:${fg}">${svg(ic, 22)}</span>
+      <span class="txt"><b>${title}</b><span class="mute">${esc(sub)}</span></span>${svg('right', 18)}</button>`).join('')}</section>`;
+  }
+  const page = (title, body) => `<div class="head"><div class="ttl"><small>Réglages · ${esc(p.name)}</small><h1>${title}</h1></div>${back('Réglages')}</div>${body}`;
+  if (ui.sec === 'profil') return page('Profil', `<section class="card"><label>Nom affiché<input type="text" id="s-name" value="${esc(p.name)}" maxlength="14"></label>
+    <p class="note">C'est le nom qui apparaît sur le bouton en haut de l'app pis dans « Salut ».</p>
+    <button class="btn" data-act="saveSet">Enregistrer</button></section>
+    <section class="card"><h2>L'autre profil</h2><p class="mute">Pour régler le profil de ${esc(S.profiles[S.who === 'jo' ? 'lori' : 'jo'].name)}, change de profil ici.</p>
+    <button class="btn soft" data-act="who" data-arg="${S.who === 'jo' ? 'lori' : 'jo'}">Passer à ${esc(S.profiles[S.who === 'jo' ? 'lori' : 'jo'].name)}</button></section>`);
+  if (ui.sec === 'obj') return page('Objectifs', `<section class="card"><label>Objectif de calories par jour<input type="text" inputmode="numeric" id="s-cal" value="${p.goalCal}"></label>
     <label>Poids visé (lb)<input type="text" inputmode="decimal" id="s-tw" value="${p.targetW ? wf(p.targetW) : ''}" placeholder="ex. 195"></label>
     <button class="btn" data-act="saveSet">Enregistrer</button></section>
-  <section class="card"><h2>Calcul calorique</h2><p class="mute">Estime tes calories par jour selon ton âge, ta taille, ton poids pis ton niveau d'activité.</p>
-    <button class="btn soft" data-act="calc">Calculer mon objectif</button></section>
-  <section class="card"><h2>Aliments favoris</h2>
-    ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)}</b>
-      <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<p class="mute">Coche « Garder dans mes favoris » quand t'ajoutes un aliment, il va apparaître ici.</p>`}</section>
-  ${typeof pushCard === 'function' ? pushCard() : ''}
-  ${typeof syncCard === 'function' ? syncCard() : ''}
-  <section class="card"><h2>Sauvegarde</h2><p class="mute">Une copie de secours de toutes les données, dans un fichier.</p>
+    <section class="card"><h2>Calcul calorique</h2><p class="mute">Estime tes calories par jour selon ton âge, ta taille, ton poids pis ton niveau d'activité.</p>
+    <button class="btn soft" data-act="calc">Calculer mon objectif</button></section>`);
+  if (ui.sec === 'rappels') return page('Rappels', typeof pushCard === 'function' ? pushCard() : `<div class="card empty">Les rappels sont pas disponibles.</div>`);
+  if (ui.sec === 'favs') return page('Favoris', `<section class="card"><p class="mute">Tes aliments de tous les jours, pour les ajouter à un repas en un clic.</p>
+    ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)} cal</b>
+      <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<div class="empty">Aucun favori encore.</div>`}
+    <button class="btn" data-act="addFav">+ Ajouter un favori</button></section>`);
+  if (ui.sec === 'sync') return page('Synchro', typeof syncCard === 'function' ? syncCard() : `<div class="card empty">La synchro est pas disponible.</div>`);
+  return page('Sauvegarde', `<section class="card"><p class="mute">Une copie de secours de toutes les données des deux profils, dans un fichier. Utile avant de changer de cell.</p>
     <div class="acts"><button class="btn soft" data-act="export">Exporter</button><button class="btn soft" data-act="import">Importer</button></div>
-    <input type="file" id="s-file" accept="application/json,.json" hidden></section>`;
+    <input type="file" id="s-file" accept="application/json,.json" hidden></section>`);
 }
 
 /* ---------- Fenêtre de saisie ---------- */
@@ -288,9 +317,10 @@ function ask(title, fields, onOk, opts = {}) {
 /* ---------- Actions ---------- */
 const ACT = {
   who: (a) => { S.who = a.arg; },
-  tab: (a) => { ui.tab = a.arg; ui.set = false; window.scrollTo(0, 0); },
-  set: () => { ui.set = true; window.scrollTo(0, 0); },
-  back: () => { ui.set = false; },
+  tab: (a) => { ui.tab = a.arg; ui.set = false; ui.sec = null; window.scrollTo(0, 0); },
+  set: () => { ui.set = true; ui.sec = null; window.scrollTo(0, 0); },
+  sec: (a) => { ui.set = true; ui.sec = a.arg || null; window.scrollTo(0, 0); },
+  back: () => { ui.set = false; ui.sec = null; },
   day: (a) => { const d = addDays(ui.date, +a.arg); if (d <= today()) ui.date = d; },
   water: (a) => { const d = ensureDay(P(), ui.date); d.water = Math.max(0, Math.min(20, d.water + +a.arg)); },
   hab: (a) => { const d = ensureDay(P(), a.d); if (d.habits[a.arg]) delete d.habits[a.arg]; else d.habits[a.arg] = true; },
@@ -347,11 +377,22 @@ const ACT = {
   delW: (a) => { const p = P(); p.weights = p.weights.filter((x) => x.d !== a.arg); },
   delFav: (a) => { P().favs.splice(+a.arg, 1); },
   saveSet: () => {
-    const p = P(), name = $('#s-name').value.trim(), cal = num($('#s-cal').value), tw = num($('#s-tw').value);
-    if (name) p.name = name;
-    if (cal && cal >= 800 && cal <= 6000) p.goalCal = Math.round(cal);
-    p.targetW = tw && tw >= 50 && tw <= 700 ? Math.round(tw * 10) / 10 : null;
-    ui.set = false;
+    const p = P(), n = $('#s-name'), c = $('#s-cal'), t = $('#s-tw');
+    if (n && n.value.trim()) p.name = n.value.trim();
+    if (c) { const cal = num(c.value); if (cal && cal >= 800 && cal <= 6000) p.goalCal = Math.round(cal); }
+    if (t) { const tw = num(t.value); p.targetW = tw && tw >= 50 && tw <= 700 ? Math.round(tw * 10) / 10 : null; }
+    ui.sec = null;
+  },
+  addFav: () => {
+    ask('Nouveau favori', [
+      { key: 'name', label: 'Aliment ou repas', ph: 'ex. Café 2 laits' },
+      { key: 'cal', label: 'Calories (approximatif)', type: 'num', ph: 'ex. 40' }
+    ], (v) => {
+      const cal = num(v.cal), p = P();
+      if (!v.name || cal === null || cal < 0) return false;
+      if (!p.favs.some((f) => f.name.toLowerCase() === v.name.toLowerCase())) p.favs.push({ name: v.name, cal: Math.round(cal) });
+    }, { ok: 'Ajouter' });
+    return false;
   },
   calc: () => {
     const p = P(), c = p.calc || {}, w = sortedW(p);

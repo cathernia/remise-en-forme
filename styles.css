@@ -122,3 +122,10 @@ input:focus, select:focus, button:focus-visible { outline: 3px solid var(--blue2
 input[type=time] { height: 48px; border-radius: 12px; border: 2px solid var(--line); padding: 0 8px; background: #fff; font-size: 16px; font-weight: 500; color: var(--ink); width: 100%; min-width: 0; }
 input[type=time] { padding: 0 6px; text-align: center; }
 input[type=time]::-webkit-calendar-picker-indicator { display: none; }
+.menu { padding: 4px 14px; gap: 0; }
+.menu button { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 68px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--mute); width: 100%; }
+.menu button:first-child { border-top: 0; }
+.menu .tile { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex: none; }
+.menu .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.menu .txt b { color: var(--ink); font-size: 16px; font-weight: 600; }
+.menu .txt .mute { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

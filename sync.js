@@ -62,7 +62,7 @@ function refreshSyncCard() {
   if (c && !(document.activeElement && c.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) c.innerHTML = `<h2>Synchronisation</h2>${syncCardInner()}`;
 }
 function syncBanner() {
-  return SY.on && !SY.user ? `<button class="card" data-act="set" style="flex-direction:row;justify-content:space-between;align-items:center;text-align:left;width:100%;border:2px dashed #8A90A8">
+  return SY.on && !SY.user ? `<button class="card" data-act="sec" data-arg="sync" style="flex-direction:row;justify-content:space-between;align-items:center;text-align:left;width:100%;border:2px dashed #8A90A8">
     <span>Synchro pas connectée sur ce cell</span><b style="color:#2B3FE0">Se connecter</b></button>` : '';
 }
 
