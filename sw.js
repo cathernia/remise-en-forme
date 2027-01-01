@@ -1,5 +1,5 @@
 /* Garde l'app utilisable hors ligne. Réseau d'abord, copie locale en secours. */
-const CACHE = 'ref-v5';
+const CACHE = 'ref-v6';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
