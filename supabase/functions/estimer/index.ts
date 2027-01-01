@@ -35,20 +35,34 @@ function nettoyer(texte) {
   return { items, note: String(data.note || '').trim().slice(0, 200) };
 }
 
+// Un appel réseau qui abandonne après un délai, au lieu de rester pris.
+function appel(adresse, options, ms) {
+  const o = { ...options, signal: AbortSignal.timeout(ms) };
+  return fetch(adresse, o).catch((e) => {
+    console.log('appel raté', adresse.slice(0, 60), String(e));
+    return null;
+  });
+}
+
 async function traiter(req) {
+  const debut = Date.now();
+  console.log('demande', req.method);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return rep({ erreur: 'Méthode non permise.' }, 405);
 
   // Seul un utilisateur connecté à l'app peut s'en servir.
   const entetes = { Authorization: req.headers.get('Authorization') || '', apikey: CLE_PUB };
-  const u = await fetch(URL_SB + '/auth/v1/user', { headers: entetes }).catch(() => null);
-  if (!u || !u.ok) return rep({ erreur: 'Connecte-toi à la synchro pour utiliser l\'estimation.' }, 401);
+  const u = await appel(URL_SB + '/auth/v1/user', { headers: entetes }, 8000);
+  console.log('connexion', u ? u.status : 'aucune réponse');
+  if (!u) return rep({ erreur: 'La vérification de ta connexion a pas répondu (code C).' }, 502);
+  if (!u.ok) return rep({ erreur: 'Connecte-toi à la synchro pour utiliser l\'estimation.' }, 401);
 
   const cle = Deno.env.get('GEMINI_API_KEY');
   if (!cle) return rep({ erreur: 'La clé Gemini est pas configurée dans Supabase.' }, 500);
 
   let corps;
   try { corps = await req.json(); } catch (_e) { return rep({ erreur: 'Demande illisible.' }, 400); }
+  console.log('demande lue');
   const image = typeof corps.image === 'string' ? corps.image : '';
   const texte = String(corps.text || '').trim().slice(0, 500);
   if (!image && !texte) return rep({ erreur: 'Envoie une photo ou une description.' }, 400);
@@ -63,10 +77,12 @@ async function traiter(req) {
 
   let dernier = '';
   for (const modele of MODELES) {
+    if (Date.now() - debut > 40000) { dernier = 'trop long'; break; }
     const adresse = 'https://generativelanguage.googleapis.com/v1beta/models/' + modele + ':generateContent';
     const options = { method: 'POST', headers: { 'x-goog-api-key': cle, 'Content-Type': 'application/json' }, body: demande };
-    const r = await fetch(adresse, options).catch(() => null);
-    if (!r) { dernier = 'réseau'; continue; }
+    const r = await appel(adresse, options, 20000);
+    console.log(modele, r ? r.status : 'aucune réponse');
+    if (!r) { dernier = 'Google répond pas'; continue; }
     if (!r.ok) { // modèle retiré, quota atteint ou surcharge : on essaie le suivant
       dernier = String(r.status);
       const detail = await r.text().catch(() => '');
