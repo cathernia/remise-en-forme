@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Clés des rappels</title>
+<style>
+body { font-family: system-ui, sans-serif; background: #F3F5FA; color: #10162F; margin: 0; padding: 24px; line-height: 1.5; }
+main { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+section { background: #fff; border-radius: 16px; padding: 16px; }
+h1 { font-size: 24px; margin: 0; } h2 { font-size: 17px; margin: 0 0 6px; }
+code { display: block; background: #F3F5FA; border-radius: 8px; padding: 10px; word-break: break-all; font-size: 14px; margin: 8px 0; min-height: 20px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #2B3FE0; color: #fff; cursor: pointer; }
+button.soft { background: #E4E8F2; color: #10162F; }
+.warn { color: #8A0F0F; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Clés des rappels</h1>
+<p>Cette page fabrique la paire de clés qui permet à l'app d'envoyer des notifications. Les clés sont créées dans ton navigateur : elles sont envoyées nulle part.</p>
+<button id="go">Générer les clés</button>
+<section hidden id="out">
+  <h2>1. Clé publique</h2>
+  <p>Celle-là, envoie-la à Claude dans la conversation.</p>
+  <code id="pub"></code><button class="soft" data-copy="pub">Copier la clé publique</button>
+</section>
+<section hidden id="out2">
+  <h2>2. Clé privée</h2>
+  <p class="warn">Celle-là, ne l'envoie à personne, pas même à Claude.</p>
+  <p>Colle-la dans GitHub : ton dépôt → Settings → Secrets and variables → Actions → New repository secret, avec le nom <b>VAPID_PRIVATE_KEY</b>.</p>
+  <code id="priv"></code><button class="soft" data-copy="priv">Copier la clé privée</button>
+  <p>Fais ça tout de suite : si tu fermes ou recharges cette page, les clés disparaissent pis il faut recommencer avec une nouvelle paire.</p>
+</section>
+</main>
+<script>
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+document.getElementById('go').onclick = async () => {
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  document.getElementById('pub').textContent = b64u(await crypto.subtle.exportKey('raw', k.publicKey));
+  document.getElementById('priv').textContent = (await crypto.subtle.exportKey('jwk', k.privateKey)).d;
+  document.getElementById('out').hidden = document.getElementById('out2').hidden = false;
+};
+document.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => {
+  await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
+  const t = b.textContent; b.textContent = 'Copié'; setTimeout(() => { b.textContent = t; }, 1500);
+}; });
+</script>
+</body>
+</html>

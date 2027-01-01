@@ -37,7 +37,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'habits', 'favs', 'weights', 'calc'];
+const REST = ['name', 'goalCal', 'targetW', 'habits', 'favs', 'weights', 'calc', 'rem'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, watch: {} });
 
 function load() {
@@ -255,6 +255,7 @@ function viewSet() {
   <section class="card"><h2>Aliments favoris</h2>
     ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)}</b>
       <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<p class="mute">Coche « Garder dans mes favoris » quand t'ajoutes un aliment, il va apparaître ici.</p>`}</section>
+  ${typeof pushCard === 'function' ? pushCard() : ''}
   ${typeof syncCard === 'function' ? syncCard() : ''}
   <section class="card"><h2>Sauvegarde</h2><p class="mute">Une copie de secours de toutes les données, dans un fichier.</p>
     <div class="acts"><button class="btn soft" data-act="export">Exporter</button><button class="btn soft" data-act="import">Importer</button></div>

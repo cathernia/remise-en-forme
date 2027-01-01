@@ -1,0 +1,7 @@
+{
+  "name": "rappels",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test.mjs", "start": "node envoyer.mjs" },
+  "dependencies": { "@supabase/supabase-js": "^2", "web-push": "^3" }
+}

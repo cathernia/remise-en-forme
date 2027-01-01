@@ -119,3 +119,4 @@ input:focus, select:focus, button:focus-visible { outline: 3px solid var(--blue2
 .head .ttl { min-width: 0; }
 .head h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn.dark { white-space: nowrap; padding: 0 8px; }
+input[type=time] { height: 48px; border-radius: 12px; border: 2px solid var(--line); padding: 0 8px; background: #fff; font-size: 16px; font-weight: 500; color: var(--ink); width: 100%; min-width: 0; }
