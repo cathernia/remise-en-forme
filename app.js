@@ -1,5 +1,5 @@
 'use strict';
-/* Remise en forme — Jo et Lori. Étape 1 : données gardées sur l'appareil (localStorage). */
+/* Remise en forme — Jo et Lori. Données gardées sur l'appareil (localStorage), synchro optionnelle dans sync.js. */
 
 const KEY = 'ref-v1';
 const MEALS = [['dej', 'Déjeuner'], ['din', 'Dîner'], ['sou', 'Souper'], ['col', 'Collations']];
@@ -36,7 +36,8 @@ const ICON = {
 const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
 /* ---------- Données ---------- */
-const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {} });
+const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
+const REST = ['name', 'goalCal', 'targetW', 'habits', 'favs', 'weights', 'calc'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, watch: {} });
 
 function load() {
@@ -48,7 +49,33 @@ function load() {
 }
 let S = load();
 const ui = { tab: 'home', date: today(), set: false };
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.error('Sauvegarde impossible', e); } }
+
+/* Horodatage des changements : sert à la synchro pour savoir quelle version est la plus récente. */
+const stable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((r, x) => { r[x] = v[x]; return r; }, {}) : v);
+const restStr = (p) => stable(REST.map((k) => p[k] ?? null));
+const dayStr = (d) => stable({ ...d, t: undefined });
+let PREV = {};
+function snapshot() {
+  PREV = {};
+  for (const k of ['jo', 'lori']) { const p = S.profiles[k]; PREV[k] = { rest: restStr(p), days: {} }; for (const d in p.days) PREV[k].days[d] = dayStr(p.days[d]); }
+}
+function stamp() {
+  const now = Date.now();
+  for (const k of ['jo', 'lori']) {
+    const p = S.profiles[k], prev = PREV[k] || { days: {} };
+    if (restStr(p) !== prev.rest) p.t = now;
+    for (const d in p.days) if (dayStr(p.days[d]) !== prev.days[d]) p.days[d].t = now;
+  }
+}
+/* Données d'avant la synchro : ce qui a du contenu passe devant un profil vide. */
+for (const k of ['jo', 'lori']) {
+  const p = S.profiles[k];
+  if (p.t === undefined) p.t = (p.habits.length || p.favs.length || p.weights.length || p.targetW || p.goalCal !== 2000 || p.name !== newProfile(k === 'jo' ? 'Jo' : 'Lori').name) ? 1 : 0;
+  for (const d in p.days) if (p.days[d].t === undefined) p.days[d].t = 1;
+}
+snapshot();
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.error('Sauvegarde impossible', e); } snapshot(); }
+function save() { stamp(); saveLocal(); if (typeof syncSoon === 'function') syncSoon(); }
 
 const P = () => S.profiles[S.who];
 const getDay = (p, d) => p.days[d] || blankDay();
@@ -96,7 +123,7 @@ function viewHome() {
   const pct = (lo !== null && p.targetW && w[0].w > p.targetW) ? Math.max(0, Math.min(100, (lo / (w[0].w - p.targetW)) * 100)) : 0;
   const done = p.habits.filter((h) => day.habits[h.id]).length;
   const sl = day.watch.sleep;
-  return head('Salut ' + p.name, cap(fromIso(today()).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }))) + dayNav() + `
+  return head('Salut ' + p.name, cap(fromIso(today()).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }))) + (typeof syncBanner === 'function' ? syncBanner() : '') + dayNav() + `
   <section class="hero">
     <div class="ring"><svg width="116" height="116" viewBox="0 0 116 116" aria-hidden="true">
       <circle cx="58" cy="58" r="50" fill="none" stroke="#5565EA" stroke-width="12"/>
@@ -228,7 +255,8 @@ function viewSet() {
   <section class="card"><h2>Aliments favoris</h2>
     ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)}</b>
       <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<p class="mute">Coche « Garder dans mes favoris » quand t'ajoutes un aliment, il va apparaître ici.</p>`}</section>
-  <section class="card"><h2>Sauvegarde</h2><p class="mute">Pour l'instant, les données restent sur cet appareil. Exporte une copie de temps en temps.</p>
+  ${typeof syncCard === 'function' ? syncCard() : ''}
+  <section class="card"><h2>Sauvegarde</h2><p class="mute">Une copie de secours de toutes les données, dans un fichier.</p>
     <div class="acts"><button class="btn soft" data-act="export">Exporter</button><button class="btn soft" data-act="import">Importer</button></div>
     <input type="file" id="s-file" accept="application/json,.json" hidden></section>`;
 }
