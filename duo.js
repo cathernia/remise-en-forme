@@ -3,15 +3,17 @@
    Le défi (son nom, sa cible, ses dates) est rangé dans le profil « jo » pour que les deux cells voient le même.
    Les contributions, elles, restent dans les données de chacun : compteur du jour (days[date].duo), pesées, verres d'eau. */
 
-const DUO_TYPES = { count: 'Un compteur à deux', lb: 'Des livres perdues à deux', eau: 'Des verres d\'eau à deux' };
+const DUO_TYPES = { ens: 'Une activité faite ensemble', count: 'Un compteur, chacun sa part', lb: 'Des livres perdues à deux', eau: 'Des verres d\'eau à deux' };
 const duo = () => S.profiles.jo.duo || null;
 const KEYS = ['jo', 'lori'];
+// « ens » : une activité faite ensemble. Une seule entrée compte pour le couple, peu importe qui la note.
+const duoTaps = (d) => d.type === 'count' || d.type === 'ens';
 
 function duoPart(p, d) {
   const t = today(), end = d.end < t ? d.end : t;
   const days = []; for (let x = d.start; x <= end; x = addDays(x, 1)) days.push(x);
   if (d.type === 'eau') return days.reduce((a, x) => a + (getDay(p, x).water || 0), 0);
-  if (d.type === 'count') return days.reduce((a, x) => a + ((getDay(p, x).duo || {})[d.id] || 0), 0);
+  if (duoTaps(d)) return days.reduce((a, x) => a + ((getDay(p, x).duo || {})[d.id] || 0), 0);
   // Livres perdues : de la dernière pesée au départ du défi (ou la première après) jusqu'à la plus récente dans le défi.
   const ws = sortedW(p).filter((w) => w.d <= d.end), before = ws.filter((w) => w.d <= d.start), inn = ws.filter((w) => w.d > d.start);
   const ref = before.length ? before[before.length - 1] : inn[0], last = inn[inn.length - 1];
@@ -35,10 +37,10 @@ function duoCard() {
       <button class="icon ghost" style="width:36px;height:36px;margin:-8px -8px -8px 0" data-act="duoEdit" aria-label="Modifier le défi">${svg('pencil', 16)}</button></div>
     <div class="row" style="align-items:baseline"><h2 style="min-width:0">${esc(d.name)}</h2><b class="big" style="font-size:22px;white-space:nowrap">${duoNum(d, s.total)} <small>/ ${duoNum(d, d.target)}</small></b></div>
     <div class="bar" style="height:12px"><i style="width:${s.pct}%"></i></div>
-    <div class="row mute"><span>${s.parts.map((x) => esc(x.name) + ' ' + duoNum(d, x.v)).join(' · ')}</span><span>${fin}</span></div>
-    ${d.type === 'count' && !s.over ? `<div class="row" style="justify-content:flex-end;gap:6px">
-      <button class="icon soft" data-act="duoAdd" data-n="-1" aria-label="Enlever un" ${((getDay(P(), today()).duo || {})[d.id] || 0) > 0 ? '' : 'disabled'}>${svg('minus', 18, 2.5)}</button>
-      <button class="btn dark" style="width:auto;padding:0 18px" data-act="duoAdd" data-n="1">+ 1 pour ${esc(P().name)}</button></div>` : ''}
+    <div class="row mute"><span>${d.type === 'ens' ? esc(s.parts.map((x) => x.name).join(' pis ')) + ', ensemble' : s.parts.map((x) => esc(x.name) + ' ' + duoNum(d, x.v)).join(' · ')}</span><span>${fin}</span></div>
+    ${duoTaps(d) && !s.over ? `<div class="row" style="justify-content:flex-end;gap:6px">
+      <button class="icon soft" data-act="duoAdd" data-n="-1" aria-label="Enlever un" ${(d.type === 'ens' ? s.total : (getDay(P(), today()).duo || {})[d.id] || 0) > 0 ? '' : 'disabled'}>${svg('minus', 18, 2.5)}</button>
+      <button class="btn dark" style="width:auto;padding:0 18px" data-act="duoAdd" data-n="1">${d.type === 'ens' ? '+ 1 ensemble' : '+ 1 pour ' + esc(P().name)}</button></div>` : ''}
     ${s.over || s.won ? `<button class="btn soft" data-act="duoNew">Lancer un nouveau défi</button>` : ''}</section>`;
 }
 
@@ -46,7 +48,7 @@ function duoDialog(edit) {
   const d = edit ? duo() : null;
   ask(d ? 'Modifier le défi' : 'Nouveau défi à deux', [
     { key: 'name', label: 'Nom du défi', ph: 'ex. 20 marches à deux', value: d ? d.name : '' },
-    { key: 'type', label: 'On compte quoi?', type: 'select', value: d ? d.type : 'count', options: Object.entries(DUO_TYPES) },
+    { key: 'type', label: 'On compte quoi?', type: 'select', value: d ? d.type : 'ens', options: Object.entries(DUO_TYPES) },
     { key: 'target', label: 'Cible à atteindre ensemble', type: 'num', value: d ? d.target : '', ph: 'ex. 20' },
     { key: 'days', label: 'Durée', type: 'select', value: d ? Math.round((fromIso(d.end) - fromIso(d.start)) / 86400000) + 1 : 28, options: [[7, '1 semaine'], [14, '2 semaines'], [21, '3 semaines'], [28, '4 semaines'], [42, '6 semaines'], [56, '8 semaines'], [84, '12 semaines']] }
   ], (v) => {
@@ -54,12 +56,23 @@ function duoDialog(edit) {
     if (!v.name || !target || target <= 0 || target > 100000) return false;
     const start = d ? d.start : today();
     S.profiles.jo.duo = { id: d ? d.id : uid(), name: v.name, type: v.type, target: Math.round(target * 10) / 10, start, end: addDays(start, +v.days - 1) };
-  }, { ok: d ? 'Enregistrer' : 'Lancer le défi', note: 'Le compteur : chacun tape « + 1 » quand il fait sa part (une marche, un souper maison). Les livres pis les verres d\'eau se comptent tout seuls à partir de vos pesées pis de votre eau.' });
+  }, { ok: d ? 'Enregistrer' : 'Lancer le défi', note: 'Activité faite ensemble : un de vous deux tape « + 1 » pis ça compte pour le couple (une marche à deux, un souper maison). Compteur : chacun tape « + 1 » pour sa part, pis on additionne. Les livres pis les verres d\'eau se comptent tout seuls à partir de vos pesées pis de votre eau.' });
 }
 
 ACT.duoNew = () => { duoDialog(false); return false; };
 ACT.duoEdit = () => { duoDialog(true); return false; };
-ACT.duoAdd = (a) => { const d = duo(); if (!d) return false; const day = ensureDay(P(), today()); day.duo = day.duo || {}; day.duo[d.id] = Math.max(0, Math.min(99, (day.duo[d.id] || 0) + +a.n)); };
+ACT.duoAdd = (a) => {
+  const d = duo(); if (!d) return false;
+  const n = +a.n, bump = (p, date) => { const day = ensureDay(p, date); day.duo = day.duo || {}; day.duo[d.id] = Math.max(0, Math.min(99, (day.duo[d.id] || 0) + n)); };
+  if (n > 0 || d.type !== 'ens') { bump(P(), today()); return; }
+  // Retirer une entrée « ensemble » : la plus récente, chez soi d'abord, sinon chez l'autre (celui qui l'avait notée).
+  const order = [S.who, S.who === 'jo' ? 'lori' : 'jo'];
+  for (let x = today(); x >= d.start; x = addDays(x, -1)) {
+    const k = order.find((key) => ((getDay(S.profiles[key], x).duo || {})[d.id] || 0) > 0);
+    if (k) { bump(S.profiles[k], x); return; }
+  }
+  return false;
+};
 
 // Section « À deux » du résumé de la semaine
 function duoWeek(monday) {
