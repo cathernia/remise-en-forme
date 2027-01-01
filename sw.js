@@ -1,6 +1,6 @@
 /* Garde l'app utilisable hors ligne. Réseau d'abord (en revalidant, pour pas rester pris sur une vieille version), copie locale en secours. */
-const CACHE = 'ref-v13';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'food.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'ref-v14';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'food.js', 'plan.js', 'sync.js', 'push.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -167,3 +167,10 @@ dialog { overflow-y: auto; }
 .kind span { font-size: 13px; color: var(--mute); }
 .done { display: flex; flex-direction: column; gap: 8px; background: var(--lime); border-radius: 14px; padding: 12px; }
 .done .mute { color: var(--ink); }
+.stat span + b, .stat b + span { display: block; }
+.sugg { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.sugg > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sugg b { font-size: 15px; }
+.done.soft { background: var(--peach); }
+.done .btn.soft { background: #fff; }
+.card p { line-height: 1.45; }

@@ -49,7 +49,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'weights', 'calc', 'rem'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'weights', 'calc', 'bilan', 'rem'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
@@ -225,7 +225,7 @@ function viewHabits() {
   const card = (h) => {
     const lim = isLimit(h), max = h.max ?? 1, per = h.perWeek || 7, ch = challenge(h), st = streak(p, h);
     const sc = lim ? days.filter((x) => x <= t && (!h.start || x >= h.start) && okDay(p, h, x)).length : weekScore(p, h, t);
-    const goal = lim ? 'Maximum ' + max + ' par jour' : per === 7 ? 'Tous les jours' : per + ' jours par semaine';
+    const goal = (lim ? 'Maximum ' + max + ' par jour' : per === 7 ? 'Tous les jours' : per + (per > 1 ? ' jours' : ' jour') + ' par semaine') + (h.steps ? ' · palier ' + ((h.step || 0) + 1) + ' de ' + h.steps.length : '');
     const chip = lim ? `<span class="chip ${countOf(p, h, t) > max ? '' : 'lime'}">${st} j sans dépasser</span>`
       : `<span class="chip ${sc >= per ? 'lime' : ''}">${sc} / ${per === 7 ? dow + 1 : per} cette semaine</span>`;
     return `<section class="card"><div class="row"><h2 style="font-family:inherit;font-size:16px;font-weight:600;min-width:0">${esc(h.name)}</h2>
@@ -245,7 +245,7 @@ function viewHabits() {
       ${lim ? `<div class="row"><span style="font-weight:600">Aujourd'hui : ${countOf(p, h, t)} / ${max}</span><div class="row" style="gap:6px">
         <button class="icon soft" data-act="cnt" data-arg="${h.id}" data-d="${t}" data-n="-1" aria-label="Enlever un" ${countOf(p, h, t) ? '' : 'disabled'}>${svg('minus', 18, 2.5)}</button>
         <button class="btn dark" style="width:auto;padding:0 18px" data-act="cnt" data-arg="${h.id}" data-d="${t}" data-n="1">+ 1</button></div></div>` : ''}
-      ${ch ? (ch.over ? `<div class="done"><b>Défi de ${h.weeks} ${h.weeks > 1 ? 'semaines' : 'semaine'} terminé</b><span class="mute">Tu veux faire quoi avec cette habitude-là?</span>
+      ${ch ? (ch.over && h.steps && typeof stepEndCard === 'function' ? stepEndCard(p, h) : ch.over ? `<div class="done"><b>Défi de ${h.weeks} ${h.weeks > 1 ? 'semaines' : 'semaine'} terminé</b><span class="mute">Tu veux faire quoi avec cette habitude-là?</span>
         <div class="acts"><button class="btn soft" data-act="keepHab" data-arg="${h.id}">La garder</button><button class="btn" data-act="editHab" data-arg="${h.id}">Modifier</button></div></div>`
         : `<div><div class="row mute" style="margin-bottom:4px"><span>Jour ${ch.day} de ${ch.total}</span><span>${ch.total - ch.day ? 'Reste ' + (ch.total - ch.day) + ' j' : 'Dernier jour'}</span></div>
         <div class="bar"><i style="width:${(ch.day / ch.total) * 100}%"></i></div></div>`) : ''}</section>`;
@@ -254,7 +254,8 @@ function viewHabits() {
   ${best ? `<section class="card limecard"><div class="n">${best.n}</div><div style="flex:1"><div style="font-size:17px;font-weight:700">${best.n > 1 ? 'jours de suite' : 'jour de suite'}</div>
     <div style="font-size:13px;margin-top:2px">${best.n ? 'Ta meilleure série : ' + esc(best.h.name) + '.' : 'Coche une habitude aujourd\'hui pour partir ta série.'}</div></div>${svg('flame', 40)}</section>` : `<div class="card empty">Aucune habitude encore. Commence par une seule, facile à tenir.</div>`}
   ${p.habits.map(card).join('')}
-  <button class="btn" data-act="addHab">+ Nouvelle habitude</button>`;
+  <button class="btn" data-act="addHab">+ Nouvelle habitude</button>
+  <button class="btn soft" data-act="sec" data-arg="plan">Voir des suggestions d'habitudes</button>`;
 }
 
 /* ---------- Poids ---------- */
@@ -310,11 +311,12 @@ function viewSet() {
     const every = { 30: 'aux 30 min', 45: 'aux 45 min', 60: 'à chaque heure', 90: 'aux 90 min', 120: 'aux 2 heures' }[r.waterEvery] || '';
     const nHab = p.habits.filter((h) => h.remOn).length + (r.habits ? 1 : 0);
     const rows = [
+      ['plan', 'flame', '#C6F24E', '#10162F', 'Mon bilan et mon plan', p.bilan ? 'Repères personnels pis suggestions d\'habitudes' : 'À faire : 2 minutes de questions'],
       ['profil', 'user', '#2B3FE0', '#fff', 'Profil', p.name],
       ['obj', 'target', '#FF6A1F', '#10162F', 'Objectifs et pesée', nf(p.goalCal) + ' cal par jour' + (p.targetW ? ' · visé ' + wf(p.targetW) + ' lb' : '')],
       ['eau', 'drop', '#19C2D6', '#10162F', 'Eau', waterGoal(p) + ' verres par jour' + (r.water ? ' · rappel ' + every : '')],
-      ['alim', 'food', '#C6F24E', '#10162F', 'Alimentation', (r.meals ? 'Rappels de repas actifs' : 'Rappels de repas éteints') + ' · ' + p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori')],
-      ['hab', 'check', '#FFE3D3', '#8A2E00', 'Habitudes', nHab ? nHab + (nHab > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
+      ['alim', 'food', '#FFE3D3', '#8A2E00', 'Alimentation', (r.meals ? 'Rappels de repas actifs' : 'Rappels de repas éteints') + ' · ' + p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori')],
+      ['hab', 'check', '#E4E8F2', '#10162F', 'Habitudes', nHab ? nHab + (nHab > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
       ['notif', 'bell', '#10162F', '#fff', 'Notifications sur ce cell', !pu || !pu.ok ? 'Pas disponibles ici' : notifOn ? 'Activées pour ' + p.name : pu.sub ? 'Activées pour ' + S.profiles[pu.cle].name : 'Pas activées'],
       ['sync', 'sync', '#2B3FE0', '#fff', 'Synchronisation', !sy || !sy.ready ? 'Pas configurée' : sy.user ? 'Connecté' : 'Pas connecté sur ce cell'],
       ['save', 'save', '#E4E8F2', '#10162F', 'Sauvegarde', 'Exporter ou importer une copie']
@@ -337,6 +339,8 @@ function viewSet() {
   const sw = (key, on, label, attr = 'rem') => `<label class="check switch"><span>${label}</span><input type="checkbox" data-${attr}="${key}" ${on ? 'checked' : ''}></label>`;
   const sel = (key, val, label, opts) => `<label>${label}<select data-rem="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const hint = notifOn ? '' : `<button class="card hintcard" data-act="sec" data-arg="notif"><span>Les notifications de ${esc(p.name)} sont pas activées sur ce cell : les rappels arriveront pas ici.</span><b>Activer</b></button>`;
+
+  if (ui.sec === 'plan') return page('Mon plan', typeof planPage === 'function' ? planPage() : `<div class="card empty">Le bilan est pas disponible.</div>`);
 
   if (ui.sec === 'profil') return page('Profil', `<section class="card"><label>Nom affiché<input type="text" id="s-name" value="${esc(p.name)}" maxlength="14"></label>
     <p class="note">C'est le nom qui apparaît sur le bouton en haut de l'app pis dans « Salut ».</p>
@@ -429,7 +433,9 @@ function habitDialog(h) {
     if (!v.name) return false;
     const t = h || { id: uid(), kind, start: today() }, hadWeeks = !!(h && h.weeks);
     t.name = v.name; t.weeks = +v.weeks || 0;
+    const avant = kind === 'limit' ? t.max : t.perWeek;
     if (kind === 'limit') t.max = +v.max; else { t.perWeek = +v.per || 7; t.replaces = v.rep || ''; }
+    if (h && h.steps && avant !== (kind === 'limit' ? t.max : t.perWeek)) { delete t.steps; delete t.step; delete t.stepWeeks; } // objectif changé à la main
     if (!t.start || v.restart || (t.weeks && !hadWeeks)) t.start = today();
     if (!h) P().habits.push(t);
   }, { ok: h ? 'Enregistrer' : 'Ajouter', note: kind === 'limit' ? 'Tu tapes « + 1 » chaque fois que t\'en prends un. La journée est réussie si tu dépasses pas ton maximum.' : 'La semaine est réussie quand t\'atteins ton nombre de jours.' });
@@ -490,7 +496,7 @@ const ACT = {
   },
   addHab: () => { habitDialog(null); return false; },
   editHab: (a) => { habitDialog(P().habits.find((x) => x.id === a.arg)); return false; },
-  keepHab: (a) => { const h = P().habits.find((x) => x.id === a.arg); if (h) h.weeks = 0; },
+  keepHab: (a) => { const h = P().habits.find((x) => x.id === a.arg); if (h) { h.weeks = 0; delete h.steps; delete h.step; delete h.stepWeeks; } },
   delHab: (a) => {
     const p = P(), h = p.habits.find((x) => x.id === a.arg);
     ask('Supprimer « ' + h.name + ' » ?', [], () => { p.habits = p.habits.filter((x) => x.id !== a.arg); }, { ok: 'Supprimer', danger: true, note: 'L\'historique de cette habitude ne sera plus affiché.' });
