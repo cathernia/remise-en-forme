@@ -537,15 +537,16 @@ const ACT = {
       { key: 'inch', label: 'Taille — pouces', type: 'num', value: c.inch ?? '', ph: 'ex. 10' },
       { key: 'lb', label: 'Poids (lb)', type: 'num', value: w.length ? wf(w[w.length - 1].w) : (c.lb || '') },
       { key: 'act', label: 'Niveau d\'activité', type: 'select', value: c.act || '1.375', options: [['1.2', 'Peu actif (travail assis)'], ['1.375', 'Un peu actif (1 à 3 fois/sem.)'], ['1.55', 'Actif (travail physique ou 3 à 5 fois/sem.)'], ['1.725', 'Très actif']] },
-      { key: 'pace', label: 'Rythme visé', type: 'select', value: c.pace || '500', options: [['0', 'Maintenir mon poids'], ['250', 'Perdre environ ½ lb par semaine'], ['500', 'Perdre environ 1 lb par semaine']] }
+      { key: 'pace', label: 'Rythme visé', type: 'select', value: c.pace || '500', options: [['0', 'Maintenir mon poids'], ['250', 'Perdre environ ½ lb par semaine'], ['500', 'Perdre environ 1 lb par semaine'], ['750', 'Perdre environ 1½ lb par semaine'], ['1000', 'Perdre environ 2 lb par semaine']] }
     ], (v) => {
       const age = num(v.age), ft = num(v.ft), inch = num(v.inch) || 0, lb = num(v.lb);
       if (!age || !ft || !lb) return false;
       p.calc = { sex: v.sex, age, ft, inch, lb, act: v.act, pace: v.pace };
       const bmr = 10 * (lb * 0.45359) + 6.25 * ((ft * 12 + inch) * 2.54) - 5 * age + (v.sex === 'h' ? 5 : -161);
-      const keep = bmr * +v.act, goal = Math.max(v.sex === 'h' ? 1500 : 1200, Math.round((keep - +v.pace) / 10) * 10);
+      const keep = bmr * +v.act, floor = v.sex === 'h' ? 1500 : 1200, raw = Math.round((keep - +v.pace) / 10) * 10, goal = Math.max(floor, raw);
+      const capped = raw < floor ? ' Pour ce rythme-là, le calcul donnait ' + nf(raw) + ' cal : c\'est trop bas pour bien manger, fait que l\'app s\'arrête à ' + nf(floor) + '. La perte sera plus lente que le rythme choisi.' : '';
       setTimeout(() => ask('Ton objectif : ' + nf(goal) + ' cal par jour', [], () => { p.goalCal = goal; },
-        { ok: 'Utiliser', note: 'Maintien estimé : ' + nf(keep) + ' cal par jour. C\'est une estimation (formule Mifflin-St Jeor), pas un avis médical.' }), 0);
+        { ok: 'Utiliser', note: 'Maintien estimé : ' + nf(keep) + ' cal par jour.' + capped + ' C\'est une estimation (formule Mifflin-St Jeor), pas un avis médical.' }), 0);
     }, { ok: 'Calculer' });
     return false;
   },
