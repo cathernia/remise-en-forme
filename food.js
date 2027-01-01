@@ -243,8 +243,14 @@ async function lookupBarcode(code) {
 /* ---------- Estimation par IA : photo ou description, envoyée à la fonction « estimer » de Supabase ---------- */
 const iaOk = () => typeof CFG !== 'undefined' && !!CFG.ia && typeof SY !== 'undefined' && SY.on && !!SY.user;
 // Réduit la photo (1024 px au plus) avant l'envoi : plus rapide, pis ça ménage le forfait de données.
+const within = (promise, ms, msg) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
+// Lit la photo : createImageBitmap d'abord, pis une balise image en secours pour les cells où ça bloque.
+function readPhoto(file) {
+  const viaImg = () => new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => { URL.revokeObjectURL(u); no(new Error('Photo illisible. Essaies-en une autre.')); }; im.src = u; });
+  return 'createImageBitmap' in window ? within(createImageBitmap(file), 8000, 'lent').catch(viaImg) : viaImg();
+}
 async function shrinkPhoto(file) {
-  const bmp = await createImageBitmap(file), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const bmp = await within(readPhoto(file), 20000, 'Ton cell arrive pas à lire cette photo-là. Essaie « Décrire en mots ».'), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return { image: c.toDataURL('image/jpeg', 0.8).split(',')[1], mime: 'image/jpeg' };
@@ -358,13 +364,15 @@ function foodDialog(meal) {
     f.txt.focus();
   }
   async function estimate(src) {
-    dlg.innerHTML = `<form method="dialog"><h2>Estimation en cours…</h2><p class="mute">${src.file ? 'J\'analyse ta photo.' : 'J\'analyse ta description.'} Ça prend quelques secondes.</p>
+    dlg.innerHTML = `<form method="dialog"><h2>Estimation en cours…</h2><p class="mute" id="f-step">${src.file ? 'Étape 1 sur 2 : je prépare ta photo.' : 'J\'analyse ta description. Ça prend quelques secondes.'}</p>
       <div class="bar"><i class="wait"></i></div><button type="button" class="btn soft" data-back>Annuler</button></form>`;
     let cancelled = false;
     dlg.querySelector('[data-back]').onclick = () => { cancelled = true; form(); };
     try {
       const body = src.file ? { ...(await shrinkPhoto(src.file)), text: '' } : { text: src.text };
-      const r = await askIA(body);
+      const step = dlg.querySelector('#f-step');
+      if (src.file && step) step.textContent = 'Étape 2 sur 2 : photo envoyée (' + Math.round(body.image.length / 1370) + ' Ko), l\'IA l\'analyse. Ça peut prendre jusqu\'à 30 secondes.';
+      const r = await within(askIA(body), 75000, 'L\'IA a pas répondu après plus d\'une minute. Réessaie, ou décris ton repas en mots.');
       if (cancelled || !dlg.open) return;
       if (!r.items.length) { const m = r.note || 'Rien de reconnu.'; if (src.file) { st.err = m + ' Essaie une autre photo, ou décris ton repas en mots.'; form(); } else describe(m); return; }
       results(r);
