@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Mini-app « Remise en forme » : envoie les pas pis les calories de la montre à l'app.
+     Choisis ta montre avec la commande VS Code « Monkey C: Edit Products ». -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="b0ad53fbae5145d682708ea7470458e5" type="watch-app" name="@Strings.AppName" entry="RefApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
+        <iq:products/>
+        <iq:permissions>
+            <iq:uses-permission id="Background"/>
+            <iq:uses-permission id="Communications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>fre</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

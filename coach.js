@@ -17,7 +17,7 @@ const CO_IDEAS = [
 
 // Ce qu'on donne au coach pour qu'il réponde pour vrai à la personne : juste le nécessaire.
 function coachCtx() {
-  const p = P(), t = today(), day = getDay(p, t), eat = eaten(day), budget = p.goalCal + (day.watch.cal || 0);
+  const p = P(), t = today(), day = getDay(p, t), eat = eaten(day), budget = p.goalCal + burnOf(p, day);
   const w = sortedW(p), cur = w.length ? w[w.length - 1].w : null, lo = lost(p), c = p.calc || {};
   const L = ['Prénom : ' + p.name, 'Heure : ' + new Date().toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }) + ', ' + fromIso(t).toLocaleDateString('fr-CA', { weekday: 'long' })];
   if (c.sex) L.push('Sexe : ' + (c.sex === 'h' ? 'homme' : 'femme') + (c.age ? ', ' + c.age + ' ans' : ''));

@@ -34,6 +34,7 @@ async function syncNow() {
     }
     if (changed) saveLocal();
     if (up.length) { const { error: e2 } = await SY.client.from('profils').upsert(up, { onConflict: 'user_id,cle' }); if (e2) throw e2; }
+    if (typeof montrePull === 'function') await montrePull();
     SY.last = new Date(); SY.err = '';
     if (changed && !$('#dlg').open && !ui.set) render();
   } catch (e) {

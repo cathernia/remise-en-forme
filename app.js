@@ -49,7 +49,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem', 'gouts', 'noBurn'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
@@ -91,6 +91,8 @@ function save() { stamp(); saveLocal(); if (typeof syncSoon === 'function') sync
 
 const P = () => S.profiles[S.who];
 const waterGoal = (p) => p.waterGoal || 8;
+// Calories actives de la montre ajoutées au budget du jour, sauf si la personne a éteint l'option.
+const burnOf = (p, day) => (p.noBurn ? 0 : (day.watch.cal || 0));
 function remOf(p) {
   const r = p.rem || {}, t = Array.isArray(r.waterLogT) ? r.waterLogT : [];
   return { ...REM_DEF, ...r, mealT: { ...REM_DEF.mealT, ...(r.mealT || {}) }, waterLogT: REM_DEF.waterLogT.map((d, i) => t[i] || d) };
@@ -158,7 +160,7 @@ function habitRow(p, h, d) {
 /* ---------- Accueil ---------- */
 function viewHome() {
   const p = P(), day = getDay(p, ui.date);
-  const eat = eaten(day), burn = day.watch.cal || 0, budget = p.goalCal + burn, left = budget - eat;
+  const eat = eaten(day), burn = day.watch.cal || 0, budget = p.goalCal + burnOf(p, day), left = budget - eat;
   const ratio = Math.max(0, Math.min(1, budget ? eat / budget : 0));
   const w = sortedW(p), cur = w.length ? w[w.length - 1].w : null, lo = lost(p);
   const pct = (lo !== null && p.targetW && w[0].w > p.targetW) ? Math.max(0, Math.min(100, (lo / (w[0].w - p.targetW)) * 100)) : 0;
@@ -172,7 +174,7 @@ function viewHome() {
       <div><b>${nf(Math.abs(left))}</b><span>${left < 0 ? 'cal de trop' : 'cal restantes'}</span></div></div>
     <dl><div class="lab">Calories du jour</div>
       <div><dt>Mangé</dt><dd>${nf(eat)}</dd></div>
-      <div><dt>Brûlé (montre)</dt><dd style="color:#C6F24E">+ ${nf(burn)}</dd></div>
+      <div><dt>Brûlé (montre)</dt><dd style="color:#C6F24E">${p.noBurn ? '' : '+ '}${nf(burn)}</dd></div>
       <div class="sum"><dt>Objectif</dt><dd>${nf(p.goalCal)}</dd></div></dl>
   </section>
   <div class="two">
@@ -190,7 +192,7 @@ function viewHome() {
     </section>
   </div>
   <section class="card"><div class="row"><div class="row" style="gap:8px;font-weight:700;color:#2B3FE0">${svg('watch', 18)}<span style="color:#10162F">Montre Garmin</span></div>
-      <button class="mute" style="text-decoration:underline;min-height:44px" data-act="watch">Entrer mes chiffres</button></div>
+      <button class="mute" style="text-decoration:underline;min-height:44px" data-act="watch">${day.watch.auto ? 'Reçu à ' + new Date(day.watch.auto).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }) : 'Entrer mes chiffres'}</button></div>
     <div class="three"><div><b>${day.watch.steps ? nf(day.watch.steps) : '—'}</b><span class="mute">pas</span></div>
       <div><b>${burn ? nf(burn) : '—'}</b><span class="mute">cal actives</span></div>
       <div><b>${sl ? Math.floor(sl) + ' h ' + String(Math.round((sl % 1) * 60)).padStart(2, '0') : '—'}</b><span class="mute">sommeil</span></div></div></section>
@@ -203,7 +205,7 @@ function viewHome() {
 /* ---------- Repas ---------- */
 function viewFood() {
   const p = P(), day = getDay(p, ui.date);
-  const eat = eaten(day), budget = p.goalCal + (day.watch.cal || 0), left = budget - eat, hier = getDay(p, addDays(ui.date, -1)).meals;
+  const eat = eaten(day), budget = p.goalCal + burnOf(p, day), left = budget - eat, hier = getDay(p, addDays(ui.date, -1)).meals;
   return head('Repas du jour', dateLabel(ui.date)) + dayNav() + `
   <section class="card orange"><div class="row" style="align-items:baseline"><div class="big" style="font-size:30px">${nf(eat)} <small style="font-weight:600">/ ${nf(budget)} cal</small></div>
     <b style="font-size:13px">${left < 0 ? nf(-left) + ' de trop' : nf(left) + ' restantes'}</b></div>
@@ -338,6 +340,7 @@ function viewSet() {
       ['alim', 'food', '#FFE3D3', '#8A2E00', 'Alimentation', (r.meals ? 'Rappels de repas actifs' : 'Rappels de repas éteints') + ' · ' + p.favs.length + (p.favs.length > 1 ? ' favoris' : ' favori')],
       ['gouts', 'star', '#C6F24E', '#10162F', 'Goûts et allergies', goutsSub(p)],
       ['hab', 'check', '#E4E8F2', '#10162F', 'Habitudes', nHab ? nHab + (nHab > 1 ? ' rappels actifs' : ' rappel actif') : 'Aucun rappel actif'],
+      ['montre', 'watch', '#19C2D6', '#10162F', 'Montre Garmin', typeof montreSub === 'function' ? montreSub(p) : 'Pas disponible'],
       ['notif', 'bell', '#10162F', '#fff', 'Notifications sur ce cell', !pu || !pu.ok ? 'Pas disponibles ici' : notifOn ? 'Activées pour ' + p.name : pu.sub ? 'Activées pour ' + S.profiles[pu.cle].name : 'Pas activées'],
       ['sync', 'sync', '#2B3FE0', '#fff', 'Synchronisation', !sy || !sy.ready ? 'Pas configurée' : sy.user ? 'Connecté' : 'Pas connecté sur ce cell'],
       ['save', 'save', '#E4E8F2', '#10162F', 'Sauvegarde', 'Exporter ou importer une copie']
@@ -423,6 +426,7 @@ function viewSet() {
 
   if (ui.sec === 'notif') return page('Notifications', (typeof pushCard === 'function' ? pushCard() : `<div class="card empty">Les notifications sont pas disponibles.</div>`) +
     `<section class="card"><h2>Où régler les rappels</h2><p class="mute">Chaque rappel se règle dans sa section : Eau, Alimentation, Habitudes, pis Objectifs pour la pesée. Ici, tu décides seulement si ce cell-ci les reçoit.</p></section>`);
+  if (ui.sec === 'montre') return page('Montre Garmin', typeof montrePage === 'function' ? montrePage() : '');
   if (ui.sec === 'sync') return page('Synchro', typeof syncCard === 'function' ? syncCard() : `<div class="card empty">La synchro est pas disponible.</div>`);
   return page('Sauvegarde', `<section class="card"><p class="mute">Une copie de secours de toutes les données des deux profils, dans un fichier. Utile avant de changer de cell.</p>
     <div class="acts"><button class="btn soft" data-act="export">Exporter</button><button class="btn soft" data-act="import">Importer</button></div>
@@ -501,7 +505,7 @@ const ACT = {
   who: (a) => { S.who = a.arg; },
   tab: (a) => { ui.tab = a.arg; ui.set = false; ui.sec = null; window.scrollTo(0, 0); },
   set: () => { ui.set = true; ui.sec = null; window.scrollTo(0, 0); },
-  sec: (a) => { ui.set = true; ui.sec = a.arg || null; window.scrollTo(0, 0); },
+  sec: (a) => { ui.set = true; ui.sec = a.arg || null; window.scrollTo(0, 0); if (a.arg === 'montre' && typeof moLoadCodes === 'function') moLoadCodes(); },
   back: () => { ui.set = false; ui.sec = null; },
   goutsOk: () => {
     const g = {}; G_KEYS.forEach((k) => { const el = document.querySelector('[data-g=' + k + ']'); if (el) g[k] = cleanG(el.value); });
@@ -516,8 +520,8 @@ const ACT = {
       { key: 'steps', label: 'Pas', type: 'num', value: w.steps || '' },
       { key: 'cal', label: 'Calories actives', type: 'num', value: w.cal || '' },
       { key: 'sleep', label: 'Sommeil (heures, ex. 6,5)', type: 'num', value: w.sleep ? String(w.sleep).replace('.', ',') : '' }
-    ], (v) => { ensureDay(P(), ui.date).watch = { steps: num(v.steps) || 0, cal: num(v.cal) || 0, sleep: num(v.sleep) || 0 }; },
-    { note: 'Tu trouves ces chiffres dans Garmin Connect. L\'import automatique viendra à une prochaine étape.' });
+    ], (v) => { const d = ensureDay(P(), ui.date); d.watch = { ...d.watch, steps: num(v.steps) || 0, cal: num(v.cal) || 0, sleep: num(v.sleep) || 0 }; },
+    { note: w.auto ? 'Les pas pis les calories arrivent de ta montre : ce que tu changes ici sera remplacé au prochain envoi. Le sommeil, lui, reste à entrer à la main.' : 'Tu trouves ces chiffres dans Garmin Connect. Pour les recevoir tout seuls : Réglages, Montre Garmin.' });
     return false;
   },
   addFood: (a) => {
@@ -675,6 +679,8 @@ document.addEventListener('change', (e) => {
     h[k] = v; if (k === 'remOn' && v && !h.remAt) h.remAt = '18:00';
   } else if (d.g && G_KEYS.includes(d.g)) {
     p.gouts = { ...(p.gouts || {}), [d.g]: cleanG(v) };
+  } else if (d.p === 'burnAdd') {
+    p.noBurn = !v;
   } else if (d.p === 'waterGoal') {
     p.waterGoal = Math.max(1, Math.min(20, +v || 8));
   } else return;

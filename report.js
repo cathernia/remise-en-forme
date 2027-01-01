@@ -13,7 +13,7 @@ function weekReport(p, monday) {
 
   // Repas pis calories
   const logged = days.filter((d) => MEALS.some(([k]) => D(d).meals[k].length));
-  const budget = (d) => p.goalCal + (D(d).watch.cal || 0);
+  const budget = (d) => p.goalCal + burnOf(p, D(d));
   const inTarget = logged.filter((d) => eaten(D(d)) <= budget(d));
   const avgCal = avg(logged.map((d) => eaten(D(d)))), avgOver = avg(logged.map((d) => eaten(D(d)) - budget(d)));
   if (logged.length >= Math.min(n, 5)) wins.push(`Repas notés ${logged.length === n ? 'tous les jours' : logged.length + ' jours sur ' + n}.`);
