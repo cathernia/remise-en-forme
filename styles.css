@@ -145,3 +145,13 @@ label.switch input:checked::after { transform: translateX(20px); }
 .tsel select { appearance: none; -webkit-appearance: none; border: 0; background: none; height: 44px; padding: 0; flex: 1; min-width: 0; text-align: center; text-align-last: center; font-size: 17px; font-weight: 600; }
 .tsel b { font-weight: 600; font-size: 15px; }
 .tsel:focus-within { border-color: var(--blue2); }
+.sug { display: flex; flex-direction: column; margin-top: -6px; }
+.sug button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 6px 4px; border-top: 1px solid var(--line); text-align: left; font-size: 15px; }
+.sug button:first-child { border-top: 0; }
+.sug small { display: block; font-size: 12px; color: var(--mute); }
+.sug b { white-space: nowrap; font-weight: 600; color: var(--blue); }
+.tot { font-family: var(--disp); font-weight: 700; font-size: 18px; min-height: 22px; }
+.cam { position: relative; border-radius: 16px; overflow: hidden; background: #10162F; aspect-ratio: 4 / 3; }
+.cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam i { position: absolute; left: 10%; right: 10%; top: 35%; bottom: 35%; border: 3px solid var(--lime); border-radius: 12px; }
+dialog { overflow-y: auto; }
