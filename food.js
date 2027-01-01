@@ -256,7 +256,9 @@ async function shrinkPhoto(file) {
   return { image: c.toDataURL('image/jpeg', 0.8).split(',')[1], mime: 'image/jpeg' };
 }
 async function askIA(body) {
-  const { data, error } = await SY.client.functions.invoke(CFG.fn || 'estimer', { body });
+  // Deux étapes séparées, pour savoir laquelle bloque quand ça répond pas.
+  if (SY.client.auth && SY.client.auth.getSession) await within(SY.client.auth.getSession(), 10000, 'Ta connexion à la synchro répond pas (code A). Ferme l\'app au complet pis rouvre-la.');
+  const { data, error } = await within(SY.client.functions.invoke(CFG.fn || 'estimer', { body }), 60000, 'La fonction dans Supabase a pas répondu après une minute (code B).');
   if (error) {
     let msg = '';
     try { msg = (await error.context.json()).erreur || ''; } catch (e) { /* pas de détail lisible */ }
@@ -372,7 +374,7 @@ function foodDialog(meal) {
       const body = src.file ? { ...(await shrinkPhoto(src.file)), text: '' } : { text: src.text };
       const step = dlg.querySelector('#f-step');
       if (src.file && step) step.textContent = 'Étape 2 sur 2 : photo envoyée (' + Math.round(body.image.length / 1370) + ' Ko), l\'IA l\'analyse. Ça peut prendre jusqu\'à 30 secondes.';
-      const r = await within(askIA(body), 75000, 'L\'IA a pas répondu après plus d\'une minute. Réessaie, ou décris ton repas en mots.');
+      const r = await askIA(body);
       if (cancelled || !dlg.open) return;
       if (!r.items.length) { const m = r.note || 'Rien de reconnu.'; if (src.file) { st.err = m + ' Essaie une autre photo, ou décris ton repas en mots.'; form(); } else describe(m); return; }
       results(r);
