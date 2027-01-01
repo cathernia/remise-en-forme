@@ -49,7 +49,7 @@ const svg = (name, size = 22, sw = 2) => `<svg width="${size}" height="${size}" 
 
 /* ---------- Données ---------- */
 const newProfile = (name) => ({ name, goalCal: 2000, targetW: null, habits: [], favs: [], days: {}, weights: [], calc: {}, t: 0 });
-const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'weights', 'calc', 'bilan', 'rem'];
+const REST = ['name', 'goalCal', 'targetW', 'waterGoal', 'habits', 'favs', 'combos', 'weights', 'measures', 'duo', 'calc', 'bilan', 'rem'];
 const blankDay = () => ({ water: 0, meals: { dej: [], din: [], sou: [], col: [] }, habits: {}, counts: {}, watch: {} });
 
 function load() {
@@ -196,13 +196,14 @@ function viewHome() {
       <div><b>${sl ? Math.floor(sl) + ' h ' + String(Math.round((sl % 1) * 60)).padStart(2, '0') : '—'}</b><span class="mute">sommeil</span></div></div></section>
   <div class="row"><h2>Habitudes du jour</h2><span class="mute" style="font-weight:600">${done} / ${p.habits.length}</span></div>
   ${p.habits.length ? p.habits.map((h) => habitRow(p, h, ui.date)).join('') : `<button class="btn soft" data-act="addHab">+ Ajouter une première habitude</button>`}
+  ${typeof duoCard === 'function' ? duoCard() : ''}
   <button class="card weekbtn" data-act="week"><span><b>Ma semaine</b><span class="mute">Tes réussites pis quoi viser ensuite</span></span>${svg('right', 18)}</button>`;
 }
 
 /* ---------- Repas ---------- */
 function viewFood() {
   const p = P(), day = getDay(p, ui.date);
-  const eat = eaten(day), budget = p.goalCal + (day.watch.cal || 0), left = budget - eat;
+  const eat = eaten(day), budget = p.goalCal + (day.watch.cal || 0), left = budget - eat, hier = getDay(p, addDays(ui.date, -1)).meals;
   return head('Repas du jour', dateLabel(ui.date)) + dayNav() + `
   <section class="card orange"><div class="row" style="align-items:baseline"><div class="big" style="font-size:30px">${nf(eat)} <small style="font-weight:600">/ ${nf(budget)} cal</small></div>
     <b style="font-size:13px">${left < 0 ? nf(-left) + ' de trop' : nf(left) + ' restantes'}</b></div>
@@ -214,6 +215,8 @@ function viewFood() {
       <button class="icon ${items.length ? 'soft' : 'blue'}" data-act="addFood" data-arg="${k}" aria-label="Ajouter à ${label}">${svg('plus', 20, 2.5)}</button></div></div>
       ${items.length ? items.map((it, i) => `<div class="item"><span>${esc(it.name)}</span><b>${nf(it.cal)}</b>
         <button class="icon ghost" data-act="delFood" data-arg="${k}" data-i="${i}" aria-label="Enlever ${esc(it.name)}">${svg('x', 16)}</button></div>`).join('') : `<div class="mute">Rien d'entré encore</div>`}
+      ${!items.length && hier[k].length ? `<button class="btn soft" data-act="likeYesterday" data-arg="${k}">Comme ${ui.date === today() ? 'hier' : 'la veille'} · ${nf(hier[k].reduce((a, it) => a + it.cal, 0))} cal</button>` : ''}
+      ${items.length >= 2 ? `<button class="linkbtn" data-act="saveCombo" data-arg="${k}">Sauvegarder ce repas</button>` : ''}
     </section>`;
   }).join('')}`;
 }
@@ -299,7 +302,23 @@ function viewWeight() {
     <section class="card" style="gap:6px">${[...w].reverse().slice(0, 6).map((k, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(dateLabel(k.d))}</span><b>${wf(k.w)} lb</b>
       <button class="icon ghost" data-act="delW" data-arg="${k.d}" aria-label="Supprimer la pesée du ${esc(dateLabel(k.d))}">${svg('x', 16)}</button></div>`).join('')}</section>`;
   }
-  return head('Mon poids', w.length ? 'Depuis le ' + fromIso(w[0].d).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }) : 'Suivi du poids') + body + `<button class="btn" data-act="addW">+ Ajouter une pesée</button>`;
+  return head('Mon poids', w.length ? 'Depuis le ' + fromIso(w[0].d).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }) : 'Suivi du poids') + body + `<button class="btn" data-act="addW">+ Ajouter une pesée</button>` + measuresCard(p);
+}
+
+/* ---------- Mensurations (onglet Poids) ---------- */
+const MEASURES = [['taille', 'Taille'], ['hanches', 'Hanches'], ['poitrine', 'Poitrine'], ['cuisse', 'Cuisse']];
+function measuresCard(p) {
+  const ms = (p.measures || []).slice().sort((a, b) => a.d.localeCompare(b.d)), po = (v) => String(v).replace('.', ',');
+  const rows = MEASURES.map(([k, label]) => {
+    const vals = ms.filter((m) => m[k] != null); if (!vals.length) return '';
+    const first = vals[0][k], last = vals[vals.length - 1][k], diff = Math.round((first - last) * 10) / 10;
+    return `<div class="item"><span>${label}</span><b>${po(last)} po</b>${vals.length > 1 ? `<span class="chip ${diff > 0 ? 'lime' : ''}" style="align-self:center;min-width:64px;text-align:center">${diff > 0 ? '−' + po(diff) : diff < 0 ? '+' + po(-diff) : '='} po</span>` : ''}</div>`;
+  }).join('');
+  return `<h2 style="font-size:15px">Mensurations</h2><section class="card" style="gap:6px">
+    ${rows ? rows.replace('class="item"', 'class="item" style="border-top:0;padding-top:0"') : `<div class="empty">Quand la balance bouge plus, c'est souvent le tour de taille qui continue de descendre.</div>`}
+    ${ms.length ? `<div class="row mute" style="border-top:1px solid var(--line);padding-top:8px"><span>Dernière mesure : ${esc(dateLabel(ms[ms.length - 1].d).toLowerCase())}${ms.length > 1 ? ' · depuis le ' + fromIso(ms[0].d).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }) : ''}</span>
+      <button class="icon ghost" style="width:36px;height:36px" data-act="delM" data-arg="${ms[ms.length - 1].d}" aria-label="Supprimer la dernière mesure">${svg('x', 16)}</button></div>` : ''}
+    <button class="btn soft" data-act="addM">+ Ajouter des mesures</button></section>`;
 }
 
 /* ---------- Réglages ---------- */
@@ -374,6 +393,9 @@ function viewSet() {
   if (ui.sec === 'alim') return page('Alimentation', `<section class="card"><h2>Rappels de repas</h2>${sw('meals', r.meals, 'Me rappeler d\'entrer mes repas')}
     ${r.meals ? `<div class="three">${time('mealT.dej', r.mealT.dej, 'Déjeuner')}${time('mealT.din', r.mealT.din, 'Dîner')}${time('mealT.sou', r.mealT.sou, 'Souper')}</div>
     <p class="note">Chaque rappel part seulement s'il y a rien d'entré pour ce repas-là.</p>` : ''}</section>${r.meals ? hint : ''}
+    <section class="card"><h2>Repas sauvegardés</h2><p class="mute">Des repas complets à ajouter en un clic. Pour en créer un, entre un repas d'au moins deux aliments, puis tape « Sauvegarder ce repas ».</p>
+    ${(p.combos || []).length ? p.combos.map((c, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(c.name)}<small class="mute" style="display:block">${c.items.map((x) => esc(x.name)).join(', ')}</small></span><b style="white-space:nowrap">${nf(c.items.reduce((a, x) => a + x.cal, 0))} cal</b>
+      <button class="icon ghost" data-act="delCombo" data-arg="${i}" aria-label="Supprimer ${esc(c.name)}">${svg('x', 16)}</button></div>`).join('') : `<div class="empty">Aucun repas sauvegardé encore.</div>`}</section>
     <section class="card"><h2>Aliments favoris</h2><p class="mute">Tes aliments de tous les jours, pour les ajouter à un repas en un clic.</p>
     ${p.favs.length ? p.favs.map((f, i) => `<div class="item" ${i ? '' : 'style="border-top:0;padding-top:0"'}><span>${esc(f.name)}</span><b>${nf(f.cal)} cal</b>
       <button class="icon ghost" data-act="delFav" data-arg="${i}" aria-label="Enlever ${esc(f.name)} des favoris">${svg('x', 16)}</button></div>`).join('') : `<div class="empty">Aucun favori encore.</div>`}
@@ -487,6 +509,30 @@ const ACT = {
     return false;
   },
   delFood: (a) => { ensureDay(P(), ui.date).meals[a.arg].splice(+a.i, 1); },
+  likeYesterday: (a) => { const p = P(), src = getDay(p, addDays(ui.date, -1)).meals[a.arg]; ensureDay(p, ui.date).meals[a.arg].push(...src.map((x) => ({ ...x }))); },
+  saveCombo: (a) => {
+    const p = P(), items = getDay(p, ui.date).meals[a.arg], label = MEALS.find((m) => m[0] === a.arg)[1];
+    ask('Sauvegarder ce repas', [{ key: 'name', label: 'Nom du repas', ph: 'ex. ' + label + ' de semaine' }], (v) => {
+      if (!v.name) return false;
+      p.combos = (p.combos || []).filter((c) => c.name.toLowerCase() !== v.name.toLowerCase());
+      p.combos.push({ name: v.name, items: items.map((x) => ({ ...x })) });
+    }, { note: items.map((x) => esc(x.name)).join(', ') + ' · ' + nf(items.reduce((t, x) => t + x.cal, 0)) + ' cal' });
+    return false;
+  },
+  delCombo: (a) => { P().combos.splice(+a.arg, 1); },
+  addM: () => {
+    const p = P(), last = (p.measures || []).slice().sort((x, y) => x.d.localeCompare(y.d)).pop() || {};
+    const f = (k) => ({ key: k[0], label: k[1] + ' (pouces)', type: 'num', ph: last[k[0]] ? String(last[k[0]]).replace('.', ',') : 'laisser vide si pas mesuré' });
+    ask('Mes mensurations', [{ key: 'd', label: 'Date', type: 'date', value: today(), max: today() }].concat(MEASURES.map(f)), (v) => {
+      if (!v.d || v.d > today()) return false;
+      const e = { d: v.d }; let n = 0;
+      for (const [k] of MEASURES) { const x = num(v[k]); if (x !== null) { if (x < 5 || x > 120) return false; e[k] = Math.round(x * 10) / 10; n++; } }
+      if (!n) return false;
+      p.measures = (p.measures || []).filter((x) => x.d !== v.d); p.measures.push(e);
+    }, { note: 'Mesure-toi au même endroit pis au même moment de la journée, idéalement le matin. Une fois aux deux semaines, c\'est en masse.' });
+    return false;
+  },
+  delM: (a) => { const p = P(); p.measures = (p.measures || []).filter((x) => x.d !== a.arg); },
   cnt: (a) => { const d = ensureDay(P(), a.d); d.counts = d.counts || {}; d.counts[a.arg] = Math.max(0, Math.min(99, (d.counts[a.arg] || 0) + +a.n)); },
   setCnt: (a) => {
     const p = P(), h = p.habits.find((x) => x.id === a.arg);

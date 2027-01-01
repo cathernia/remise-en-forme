@@ -182,3 +182,10 @@ dialog { overflow-y: auto; }
 .wins svg, .nexts svg { flex: none; margin-top: 2px; }
 .nexts svg { color: var(--blue); }
 .limecard h2, .limecard p { margin: 0; }
+.linkbtn { align-self: flex-start; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--blue); text-decoration: underline; }
+.favs button.combo { background: var(--ink); color: #fff; }
+.duo { border: 2px solid var(--blue); }
+.duo.won { background: var(--lime); border-color: var(--lime); }
+.duo.won .bar { background: #fff; }
+.darkcard h2 { color: #fff; margin: 0; }
+.darkcard .wins svg { color: var(--lime); }

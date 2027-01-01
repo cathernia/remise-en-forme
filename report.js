@@ -82,6 +82,7 @@ function weekPage() {
     ${r.next.length ? `<ul class="nexts">${r.next.map((x) => `<li>${svg('arrow', 18, 2.5)}<span>${esc(x)}</span></li>`).join('')}</ul>` : `<p>${r.wins.length ? 'Rien à changer. Continue comme ça.' : 'Commence par une seule chose : noter ce que tu manges pendant trois jours.'}</p>`}</section>
   <section class="card"><h2>En chiffres</h2><div class="two" style="gap:8px">${r.stats.map((s) => `<div class="stat" style="background:#F3F5FA"><span>${s.l}</span><b>${s.v}</b><span>${s.s}</span></div>`).join('')}</div>
     ${isCur && r.n < 7 ? `<p class="note">Semaine en cours : calculé sur ${pl(r.n, 'jour', 'jours')} jusqu'à aujourd'hui.</p>` : ''}</section>
+  ${typeof duoWeek === 'function' ? duoWeek(ui.week) : ''}
   <section class="card"><label class="check switch"><span>M'avertir le dimanche à 19 h que mon résumé est prêt</span><input type="checkbox" data-rem="weekly" ${rem.weekly ? 'checked' : ''}></label></section>`;
 }
 

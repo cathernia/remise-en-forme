@@ -251,7 +251,7 @@ function foodDialog(meal) {
     stopScan();
     const t = total();
     dlg.innerHTML = `<form method="dialog"><h2>Ajouter — ${label}</h2>
-      ${p.favs.length ? `<div class="favs">${p.favs.map((f, i) => `<button type="button" data-fav="${i}">${esc(f.name)} · ${nf(f.cal)}</button>`).join('')}</div>` : ''}
+      ${(p.combos || []).length || p.favs.length ? `<div class="favs">${(p.combos || []).map((c, i) => `<button type="button" class="combo" data-combo="${i}">${esc(c.name)} · ${nf(c.items.reduce((t, x) => t + x.cal, 0))}</button>`).join('')}${p.favs.map((f, i) => `<button type="button" data-fav="${i}">${esc(f.name)} · ${nf(f.cal)}</button>`).join('')}</div>` : ''}
       <label>Aliment ou repas<input type="text" name="name" value="${esc(st.name)}" placeholder="Tape pour chercher, ex. œuf" autocomplete="off" enterkeyhint="search"></label>
       <div id="f-sug" class="sug"></div>
       ${st.portion ? `<p class="note" id="f-por">Portion : ${esc(st.portion)}${st.note ? ' · ' + esc(st.note) : ''}</p>` : ''}
@@ -271,6 +271,7 @@ function foodDialog(meal) {
     };
     f.name.oninput = () => { if (st.portion) { st.portion = ''; st.note = ''; const n = dlg.querySelector('#f-por'); if (n) n.remove(); } sync(); showSug(); };
     f.qty.oninput = f.cal.oninput = f.fav.onchange = sync;
+    dlg.querySelectorAll('[data-combo]').forEach((b) => { b.onclick = () => { ensureDay(p, ui.date).meals[meal].push(...p.combos[+b.dataset.combo].items.map((x) => ({ ...x }))); close(); save(); render(); }; });
     dlg.querySelectorAll('[data-fav]').forEach((b) => { b.onclick = () => { ensureDay(p, ui.date).meals[meal].push({ ...p.favs[+b.dataset.fav] }); close(); save(); render(); }; });
     dlg.querySelector('[data-close]').onclick = close;
     dlg.querySelector('#f-scan').onclick = () => { sync(); scan(); };
